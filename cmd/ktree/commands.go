@@ -4,10 +4,10 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"math"
 	"jakegodsall/knowledge-tree/src/domain"
 	"jakegodsall/knowledge-tree/src/lookup"
 	"jakegodsall/knowledge-tree/src/repository"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -82,6 +82,7 @@ func (a *app) runCreate(args []string) error {
 func (a *app) runShow(args []string) error {
 	flags := flag.NewFlagSet("show", flag.ContinueOnError)
 	nodeArg := flags.String("node", "", "node ID or prefix to start from")
+	depthArg := flags.Int("depth", -1, "depth of tree to display")
 	expandArg := flags.Bool("expand", false, "expand completed nodes")
 
 	positional, err := parseArgs(flags, args)
@@ -90,7 +91,7 @@ func (a *app) runShow(args []string) error {
 	}
 
 	if len(positional) > 1 || (len(positional) == 0 && *nodeArg == "") {
-		return fmt.Errorf("usage: ktree show <tree> [--node <node>]")
+		return fmt.Errorf("usage: ktree show <tree> [--node <node>] [--depth <depth>]")
 	}
 
 	var tree *domain.KnowledgeTree
@@ -133,7 +134,7 @@ func (a *app) runShow(args []string) error {
 			}
 		}
 		fmt.Printf("%s [%s]  %d/%d complete\n", tree.Name, shortID(tree.ID), completed, len(nodes))
-		return a.printNodes(children, uuid.Nil, "", *expandArg)
+		return a.printNodes(children, uuid.Nil, "", *expandArg, *depthArg)
 	}
 
 	done, total := subtreeCounts(children, start)
@@ -142,7 +143,7 @@ func (a *app) runShow(args []string) error {
 		status = "✓"
 	}
 	fmt.Printf("%s %s [%s]  %d/%d complete\n", status, start.Name, shortID(start.ID), done, total)
-	return a.printNodes(children, start.ID, "", *expandArg)
+	return a.printNodes(children, start.ID, "", *expandArg, *depthArg)
 }
 
 // subtreeCounts returns how many of a node's descendants are complete, and
@@ -160,7 +161,11 @@ func subtreeCounts(children map[uuid.UUID][]*domain.Node, n *domain.Node) (done,
 	return
 }
 
-func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID, indent string, expand bool) error {
+func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID, indent string, expand bool, depth int) error {
+	if depth == 0 {
+		return nil
+	}
+
 	siblings := children[parent]
 
 	for i, node := range siblings {
@@ -198,7 +203,7 @@ func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID
 		}
 		// collapse a branch only once it and everything beneath it is complete
 		if expand || node.Status != domain.StatusComplete || done != total {
-			if err := a.printNodes(children, node.ID, indent+childIndent, expand); err != nil {
+			if err := a.printNodes(children, node.ID, indent+childIndent, expand, depth-1); err != nil {
 				return err
 			}
 		}
