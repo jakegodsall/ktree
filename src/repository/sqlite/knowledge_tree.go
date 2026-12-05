@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"jakegodsall/knowledge-tree/src/domain"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -146,9 +147,9 @@ func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree
 	row := r.db.QueryRow(`
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
-			WHERE name = ?
+			WHERE LOWER(name) = LOWER(?)
 		`,
-		name,
+		strings.ToLower(name),
 	)
 
 	tree := &domain.KnowledgeTree{}
