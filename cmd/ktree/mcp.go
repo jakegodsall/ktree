@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/mcpserver"
+	"jakegodsall/ktree/src/mcpserver"
 	"os"
 	"os/signal"
 	"syscall"

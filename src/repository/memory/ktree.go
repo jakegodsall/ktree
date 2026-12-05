@@ -2,29 +2,29 @@ package memory
 
 import (
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
+	"jakegodsall/ktree/src/domain"
 
 	"github.com/google/uuid"
 )
 
-type KnowledgeTreeRepository struct {
-	trees []*domain.KnowledgeTree
+type KTreeRepository struct {
+	trees []*domain.KTree
 }
 
-func NewKnowledgeTreeRepository() *KnowledgeTreeRepository {
-	return &KnowledgeTreeRepository{}
+func NewKTreeRepository() *KTreeRepository {
+	return &KTreeRepository{}
 }
 
-func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
 	return r.trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
+func (r *KTreeRepository) Create(tree *domain.KTree) error {
 	r.trees = append(r.trees, tree)
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
 	for _, k := range r.trees {
 		if k.ID == id {
 			return k, nil
@@ -34,7 +34,7 @@ func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree,
 	return nil, fmt.Errorf("no knowledge tree found for id %s", id.String())
 }
 
-func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
 	for _, k := range r.trees {
 		if k.Name == name {
 			return k, nil
@@ -44,7 +44,7 @@ func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree
 	return nil, fmt.Errorf("no knowledge tree found with name %s", name)
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
+func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
 	idx := -1
 
 	for i, k := range r.trees {

@@ -3,8 +3,8 @@ package main
 import (
 	"flag"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
-	"jakegodsall/knowledge-tree/src/graphml"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/graphml"
 	"os"
 	"strings"
 	"time"

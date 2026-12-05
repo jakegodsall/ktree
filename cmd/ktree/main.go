@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/repository/sqlite"
+	"jakegodsall/ktree/src/repository/sqlite"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,7 +59,7 @@ func main() {
 	}
 
 	a := &app{
-		trees:         sqlite.NewKnowledgeTreeRepository(db),
+		trees:         sqlite.NewKTreeRepository(db),
 		nodes:         sqlite.NewNodeRepository(db),
 		prerequisites: sqlite.NewPrerequisiteRepository(db),
 		tags:          sqlite.NewNodeTagRepository(db),

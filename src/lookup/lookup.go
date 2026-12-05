@@ -4,8 +4,8 @@ package lookup
 
 import (
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
-	"jakegodsall/knowledge-tree/src/repository"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/repository"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,7 +15,7 @@ import (
 const MinPrefixLength = 4
 
 // Tree accepts a full tree ID or a tree name.
-func Tree(trees repository.KnowledgeTreeRepository, arg string) (*domain.KnowledgeTree, error) {
+func Tree(trees repository.KTreeRepository, arg string) (*domain.KTree, error) {
 	if id, err := uuid.Parse(arg); err == nil {
 		return trees.FindByID(id)
 	}

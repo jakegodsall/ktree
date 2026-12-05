@@ -4,9 +4,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
-	"jakegodsall/knowledge-tree/src/lookup"
-	"jakegodsall/knowledge-tree/src/repository"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/lookup"
+	"jakegodsall/ktree/src/repository"
 	"math"
 	"strings"
 
@@ -44,7 +44,7 @@ import:
 one, as printed by show.`
 
 type app struct {
-	trees         repository.KnowledgeTreeRepository
+	trees         repository.KTreeRepository
 	nodes         repository.NodeRepository
 	prerequisites repository.PrerequisiteRepository
 	tags          repository.NodeTagRepository
@@ -69,7 +69,7 @@ func (a *app) runCreate(args []string) error {
 		return fmt.Errorf("usage: ktree create <name>")
 	}
 
-	tree := domain.NewKnowledgeTree(args[0])
+	tree := domain.NewKTree(args[0])
 
 	if err := a.trees.Create(tree); err != nil {
 		return err
@@ -95,7 +95,7 @@ func (a *app) runShow(args []string) error {
 		return fmt.Errorf("usage: ktree show <tree> [--node <node>] [--depth <depth>]")
 	}
 
-	var tree *domain.KnowledgeTree
+	var tree *domain.KTree
 	var start *domain.Node
 
 	if *nodeArg != "" {
@@ -260,8 +260,8 @@ func (a *app) runDemoteTree(args []string) error {
 		name = source.Name
 	}
 
-	var target *domain.KnowledgeTree
-	var newTree *domain.KnowledgeTree
+	var target *domain.KTree
+	var newTree *domain.KTree
 	var parentID *uuid.UUID
 
 	if *parentArg != "" {
@@ -290,7 +290,7 @@ func (a *app) runDemoteTree(args []string) error {
 		}
 
 		if target == nil {
-			newTree = domain.NewKnowledgeTree(strings.TrimSpace(*intoArg))
+			newTree = domain.NewKTree(strings.TrimSpace(*intoArg))
 			target = newTree
 		}
 	}
@@ -539,7 +539,7 @@ func (a *app) runTag(args []string) error {
 	return nil
 }
 
-func (a *app) resolveTree(arg string) (*domain.KnowledgeTree, error) {
+func (a *app) resolveTree(arg string) (*domain.KTree, error) {
 	return lookup.Tree(a.trees, arg)
 }
 
