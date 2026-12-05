@@ -32,6 +32,7 @@ nodes:
   update-node <node> --name <name>          rename a node
   delete-node <node>                        delete a node and its children
   complete <node>                           mark a node complete
+  uncomplete <node>                         mark a completed node as incomplete
 
 study order:
   require <node> <required-node>         learn <node> after <required-node>
@@ -471,6 +472,24 @@ func (a *app) runComplete(args []string) error {
 	}
 
 	fmt.Printf("completed %s [%s]\n", node.Name, shortID(node.ID))
+	return nil
+}
+
+
+func (a *app) runUncomplete(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: ktree uncomplete <node>")
+	}
+
+	node, err := a.resolveNode(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	node.Reopen()
+
+	fmt.Printf("complete status reverted for %s [%s]", node.Name, shortID(node.ID))
 	return nil
 }
 
