@@ -3,7 +3,7 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
+	"jakegodsall/ktree/src/domain"
 	"strings"
 	"time"
 
@@ -352,7 +352,7 @@ func (r *NodeRepository) Move(id uuid.UUID, parentID *uuid.UUID, index int) erro
 	return tx.Commit()
 }
 
-func (r *NodeRepository) PromoteToTree(nodeID uuid.UUID, newTree *domain.KnowledgeTree) error {
+func (r *NodeRepository) PromoteToTree(nodeID uuid.UUID, newTree *domain.KTree) error {
 	tx, err := r.db.Begin()
 	if err != nil {
 		return err
@@ -410,7 +410,7 @@ func (r *NodeRepository) PromoteToTree(nodeID uuid.UUID, newTree *domain.Knowled
 	return tx.Commit()
 }
 
-func (r *NodeRepository) DemoteTree(treeID uuid.UUID, node *domain.Node, index int, newTree *domain.KnowledgeTree) error {
+func (r *NodeRepository) DemoteTree(treeID uuid.UUID, node *domain.Node, index int, newTree *domain.KTree) error {
 	if node.GraphID == treeID {
 		return fmt.Errorf("a tree can't be demoted into itself")
 	}

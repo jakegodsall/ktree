@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
-	"jakegodsall/knowledge-tree/src/lookup"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/lookup"
 	"math"
 	"strings"
 
@@ -95,7 +95,7 @@ func writeTool(destructive bool) *mcp.ToolAnnotations {
 // placement is where a node goes: a parent (nil for the top level) in a tree,
 // and a 0-based index among that parent's children.
 type placement struct {
-	tree   *domain.KnowledgeTree
+	tree   *domain.KTree
 	parent *domain.Node
 	index  int
 }
@@ -113,7 +113,7 @@ type placementArgs struct {
 	parent   string
 	after    string
 	position *int
-	tree     *domain.KnowledgeTree // used when neither parent nor after is given
+	tree     *domain.KTree // used when neither parent nor after is given
 	exclude  uuid.UUID             // the node being moved, left out of sibling counts
 }
 
@@ -496,7 +496,7 @@ func (h *handlers) promoteToTree(ctx context.Context, req *mcp.CallToolRequest, 
 		name = node.Name
 	}
 
-	newTree := domain.NewKnowledgeTree(name)
+	newTree := domain.NewKTree(name)
 
 	if err := h.repos.Nodes.PromoteToTree(node.ID, newTree); err != nil {
 		return nil, nil, err
@@ -529,7 +529,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 
 	p := &placement{index: math.MaxInt32}
-	var newTree *domain.KnowledgeTree
+	var newTree *domain.KTree
 
 	if in.Parent != "" {
 		if p.parent, err = lookup.Node(h.repos.Nodes, in.Parent); err != nil {
@@ -543,7 +543,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 			return nil, nil, err
 		}
 		if p.tree == nil {
-			newTree = domain.NewKnowledgeTree(strings.TrimSpace(in.IntoTree))
+			newTree = domain.NewKTree(strings.TrimSpace(in.IntoTree))
 			p.tree = newTree
 		}
 	}
@@ -571,7 +571,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 }
 
 // findTree resolves a tree name or ID, returning nil if no tree has that name.
-func (h *handlers) findTree(arg string) (*domain.KnowledgeTree, error) {
+func (h *handlers) findTree(arg string) (*domain.KTree, error) {
 	arg = strings.TrimSpace(arg)
 
 	if _, err := uuid.Parse(arg); err == nil {

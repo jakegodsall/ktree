@@ -3,7 +3,7 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
+	"jakegodsall/ktree/src/domain"
 
 	"github.com/google/uuid"
 )

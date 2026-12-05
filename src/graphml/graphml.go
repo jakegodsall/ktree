@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"jakegodsall/knowledge-tree/src/domain"
+	"jakegodsall/ktree/src/domain"
 	"math"
 	"regexp"
 	"sort"
@@ -38,7 +38,7 @@ type Options struct {
 }
 
 type ImportedTree struct {
-	Tree *domain.KnowledgeTree
+	Tree *domain.KTree
 	// Nodes are ordered so every parent comes before its children.
 	Nodes []*domain.Node
 }
@@ -643,7 +643,7 @@ func (g *graph) build() ([]*ImportedTree, error) {
 		}
 
 		names[root.label] = true
-		imported := &ImportedTree{Tree: domain.NewKnowledgeTree(root.label)}
+		imported := &ImportedTree{Tree: domain.NewKTree(root.label)}
 
 		if err := g.addChildren(imported, id, nil, &visited); err != nil {
 			return nil, err

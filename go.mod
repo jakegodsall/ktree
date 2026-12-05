@@ -1,4 +1,4 @@
-module jakegodsall/knowledge-tree
+module jakegodsall/ktree
 
 go 1.27.1
 

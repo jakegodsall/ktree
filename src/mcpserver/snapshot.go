@@ -2,8 +2,8 @@ package mcpserver
 
 import (
 	"fmt"
-	"jakegodsall/knowledge-tree/src/domain"
-	"jakegodsall/knowledge-tree/src/lookup"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/lookup"
 	"strings"
 
 	"github.com/google/uuid"
@@ -12,7 +12,7 @@ import (
 // snapshot is one tree loaded into memory with its tags and prerequisites, so
 // an outline needs three queries rather than several per node.
 type snapshot struct {
-	tree  *domain.KnowledgeTree
+	tree  *domain.KTree
 	nodes map[uuid.UUID]*domain.Node
 	// children are ordered by position; top-level nodes sit under uuid.Nil
 	children map[uuid.UUID][]*domain.Node
@@ -23,7 +23,7 @@ type snapshot struct {
 	tally map[uuid.UUID][2]int
 }
 
-func (h *handlers) snapshot(tree *domain.KnowledgeTree) (*snapshot, error) {
+func (h *handlers) snapshot(tree *domain.KTree) (*snapshot, error) {
 	nodes, err := h.repos.Nodes.FindByTree(tree.ID)
 
 	if err != nil {
