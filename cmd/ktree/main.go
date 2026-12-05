@@ -78,7 +78,6 @@ func main() {
 		"complete":    a.runComplete,
 		"require":     a.runRequire,
 		"tag":         a.runTag,
-		"import":      a.runImport,
 		"mcp":         a.runMCP,
 	}
 
