@@ -76,6 +76,7 @@ func main() {
 		"update-node": a.runUpdateNode,
 		"delete-node": a.runDeleteNode,
 		"complete":    a.runComplete,
+		"uncomplete":  a.runUncomplete,
 		"require":     a.runRequire,
 		"tag":         a.runTag,
 		"mcp":         a.runMCP,
