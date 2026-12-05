@@ -89,6 +89,7 @@ func (a *app) runShow(args []string) error {
 	if err != nil {
 		return err
 	}
+	treeName := positional[0]
 
 	if len(positional) > 1 || (len(positional) == 0 && *nodeArg == "") {
 		return fmt.Errorf("usage: ktree show <tree> [--node <node>] [--depth <depth>]")
@@ -105,7 +106,7 @@ func (a *app) runShow(args []string) error {
 			return err
 		}
 	} else {
-		if tree, err = a.resolveTree(positional[0]); err != nil {
+		if tree, err = a.resolveTree(treeName); err != nil {
 			return err
 		}
 	}
