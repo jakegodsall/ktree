@@ -528,13 +528,35 @@ func (a *app) runUncomplete(args []string) error {
 		return err
 	}
 
+	if err := a.uncompleteRecurse(node); err != nil {
+		return err
+	}
+
+	fmt.Printf("complete status reverted for %s [%s]", node.Name, shortID(node.ID))
+	return nil
+}
+
+func (a *app) uncompleteRecurse(node *domain.Node) error {
 	node.Reopen()
 
 	if err := a.nodes.Update(node); err != nil {
 		return err
 	}
 
-	fmt.Printf("complete status reverted for %s [%s]", node.Name, shortID(node.ID))
+	if node.ParentID == nil {
+		return nil
+	}
+
+	parent, err := a.nodes.FindByID(*node.ParentID)
+
+	if err != nil {
+		return err
+	}
+
+	if parent.Status == domain.StatusComplete {
+		return a.uncompleteRecurse(parent)
+	}
+
 	return nil
 }
 
