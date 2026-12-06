@@ -530,6 +530,10 @@ func (a *app) runUncomplete(args []string) error {
 
 	node.Reopen()
 
+	if err := a.nodes.Update(node); err != nil {
+		return err
+	}
+
 	fmt.Printf("complete status reverted for %s [%s]", node.Name, shortID(node.ID))
 	return nil
 }
