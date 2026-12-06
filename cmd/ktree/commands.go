@@ -87,7 +87,6 @@ func (a *app) runShow(args []string) error {
 	if err != nil {
 		return err
 	}
-	treeName := positional[0]
 
 	if len(positional) > 1 || (len(positional) == 0 && *nodeArg == "") {
 		return fmt.Errorf("usage: ktree show <tree> [--node <node>] [--depth <depth>]")
@@ -104,7 +103,7 @@ func (a *app) runShow(args []string) error {
 			return err
 		}
 	} else {
-		if tree, err = a.resolveTree(treeName); err != nil {
+		if tree, err = a.resolveTree(positional[0]); err != nil {
 			return err
 		}
 	}
@@ -141,7 +140,11 @@ func (a *app) runShow(args []string) error {
 	if start.Status == domain.StatusComplete {
 		status = "✓"
 	}
-	fmt.Printf("%s %s [%s]  %d/%d complete\n", status, start.Name, shortID(start.ID), done, total)
+	if total > 0 {
+		fmt.Printf("%s %s [%s]  %d/%d complete\n", status, start.Name, shortID(start.ID), done, total)
+	} else {
+		fmt.Printf("%s %s [%s]\n", status, start.Name, shortID(start.ID))
+	}
 	return a.printNodes(children, start.ID, "", *expandArg, *depthArg)
 }
 
