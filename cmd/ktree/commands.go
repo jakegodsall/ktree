@@ -468,16 +468,54 @@ func (a *app) runComplete(args []string) error {
 		return err
 	}
 
+	if err := a.completeRecurse(node); err != nil {
+		return err
+	}
+
+	fmt.Printf("completed %s [%s]\n", node.Name, shortID(node.ID))
+
+	return nil
+}
+
+func (a *app) completeRecurse(node *domain.Node) error {
 	node.Complete()
 
 	if err := a.nodes.Update(node); err != nil {
 		return err
 	}
 
-	fmt.Printf("completed %s [%s]\n", node.Name, shortID(node.ID))
+	// top-level node
+	if node.ParentID == nil {
+		return nil
+	}
+
+	siblings, err := a.nodes.FindChildren(*node.ParentID)
+
+	if err != nil {
+		return err
+	}
+
+	completeSiblingsCount := 0
+
+	for _, sibling := range siblings {
+		if sibling.Status == domain.StatusComplete {
+			completeSiblingsCount++
+		}
+	}
+
+	// all children of parent are complete, recurse upwards
+	if completeSiblingsCount == len(siblings) {
+		parent, err := a.nodes.FindByID(*node.ParentID)
+
+		if err != nil {
+			return err
+		}
+
+		return a.completeRecurse(parent)
+	}
+
 	return nil
 }
-
 
 func (a *app) runUncomplete(args []string) error {
 	if len(args) != 1 {
