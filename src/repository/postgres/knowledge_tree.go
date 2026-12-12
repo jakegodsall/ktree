@@ -1,9 +1,10 @@
 package postgres
 
 import (
+	"context"
 	"jakegodsall/knowledge-graph/src/domain"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -15,22 +16,95 @@ func NewKnowledgeTreeRepository(conn *pgx.Conn) *KnowledgeTreeRepository {
 	return &KnowledgeTreeRepository{conn: conn}
 }
 
-func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
-	return nil, nil
+func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.KnowledgeTree, error) {
+	rows, err := r.conn.Query(ctx, `
+		SELECT id, name, created_at, updated_at
+		FROM ktrees
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var trees []*domain.KnowledgeTree
+
+	for rows.Next() {
+		tree := &domain.KnowledgeTree{}
+
+		if err = rows.Scan(
+			&tree.ID,
+			&tree.Name,
+			&tree.CreatedAt,
+			&tree.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		trees = append(trees, tree)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
+func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.KnowledgeTree) error {
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree, error) {
-	return nil, nil
+func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.KnowledgeTree, error) {
+	row := r.conn.QueryRow(ctx, `
+			SELECT id, name, created_at, updated_at
+			FROM ktrees
+			WHERE id=$1
+		`,
+		id,
+	)
+
+	tree := &domain.KnowledgeTree{}
+	if err := row.Scan(
+		&tree.ID,
+		&tree.Name,
+		&tree.CreatedAt,
+		&tree.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+
+	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree, error) {
-	return nil, nil
+func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (*domain.KnowledgeTree, error) {
+	row := r.conn.QueryRow(ctx, `
+			SELECT id, name, created_at, updated_at
+			FROM ktrees
+			WHERE name=$1
+		`,
+		name,
+	)
+
+	tree := &domain.KnowledgeTree{}
+	if err := row.Scan(
+		&tree.ID,
+		&tree.Name,
+		&tree.CreatedAt,
+		&tree.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+
+	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
+func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
+	r.conn.Exec(ctx, `
+			DELETE FROM ktrees
+			WHERE id=$1
+		`,
+		id,
+	)
+
 	return nil
 }
