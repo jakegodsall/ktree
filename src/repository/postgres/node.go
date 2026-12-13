@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"jakegodsall/knowledge-graph/src/domain"
+	"strings"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -73,4 +74,52 @@ func (r *NodeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.No
 	}
 
 	return node, nil
+}
+
+func (r *NodeRepository) FindByIDPrefix(ctx context.Context, prefix string) ([]*domain.Node, error) {
+	prefix = strings.ToLower(prefix)
+
+	return r.queryForCollection(ctx, `
+			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
+			FROM nodes
+			WHERE substr(id, 1, length($1)) = $2
+		`,
+		prefix,
+		prefix,
+	)
+}
+
+func (r *NodeRepository) queryForCollection(ctx context.Context, query string, args ...any) ([]*domain.Node, error) {
+	rows, err := r.conn.Query(ctx, query, args...)
+
+	if err != nil {
+		return nil, err
+	}
+
+	nodes := []*domain.Node{}
+
+	for rows.Next() {
+		node := &domain.Node{}
+
+		if err := rows.Scan(
+			&node.ID,
+			&node.GraphID,
+			&node.ParentID,
+			&node.Name,
+			&node.Status,
+			&node.Position,
+			&node.CreatedAt,
+			&node.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		nodes = append(nodes, node)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return nodes, nil
 }
