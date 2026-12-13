@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"jakegodsall/knowledge-graph/src/domain"
@@ -18,8 +19,8 @@ func NewKnowledgeTreeRepository(db *sql.DB) *KnowledgeTreeRepository {
 	}
 }
 
-func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
-	rows, err := r.db.Query(`
+func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.KnowledgeTree, error) {
+	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, name, created_at, updated_at
 		FROM knowledge_trees
 	`)
@@ -54,8 +55,8 @@ func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
 	return trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
-	res, err := r.db.Exec(`
+func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.KnowledgeTree) error {
+	res, err := r.db.ExecContext(ctx, `
 			INSERT INTO knowledge_trees (id, name, created_at, updated_at)
 			VALUES (?, ?, ?, ?)
 		`,
@@ -81,8 +82,8 @@ func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree, error) {
-	row := r.db.QueryRow(`
+func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.KnowledgeTree, error) {
+	row := r.db.QueryRowContext(ctx, `
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
 			WHERE id = ?
@@ -107,8 +108,8 @@ func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree,
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree, error) {
-	row := r.db.QueryRow(`
+func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (*domain.KnowledgeTree, error) {
+	row := r.db.QueryRowContext(ctx, `
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
 			WHERE name = ?
@@ -133,8 +134,8 @@ func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
-	tx, err := r.db.Begin()
+func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
+	tx, err := r.db.BeginTx(ctx, nil)
 
 	if err != nil {
 		return err
@@ -143,11 +144,11 @@ func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
 	defer tx.Rollback()
 
 	// nodes.graph_id has no foreign key, so remove the tree's nodes first.
-	if _, err := tx.Exec("DELETE FROM nodes WHERE graph_id = ?", id); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM nodes WHERE graph_id = ?", id); err != nil {
 		return err
 	}
 
-	res, err := tx.Exec("DELETE FROM knowledge_trees WHERE id = ?", id)
+	res, err := tx.ExecContext(ctx, "DELETE FROM knowledge_trees WHERE id = ?", id)
 
 	if err != nil {
 		return err
