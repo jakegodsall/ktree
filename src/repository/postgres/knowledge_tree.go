@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"jakegodsall/knowledge-graph/src/domain"
 
 	"github.com/google/uuid"
@@ -99,12 +100,20 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 }
 
 func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
-	r.conn.Exec(ctx, `
+	tag, err := r.conn.Exec(ctx, `
 			DELETE FROM ktrees
 			WHERE id=$1
 		`,
 		id,
 	)
+
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return errors.New("ktree not found")
+	}
 
 	return nil
 }
