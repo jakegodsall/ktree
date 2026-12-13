@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"jakegodsall/knowledge-graph/src/domain"
 
 	"github.com/google/uuid"
@@ -56,10 +57,10 @@ func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.Knowl
 			INSERT INTO ktrees (id, name, created_at, updated_at)
 			VALUES ($1, $2, $3, $4)
 		`,
-		&tree.ID,
-		&tree.Name,
-		&tree.CreatedAt,
-		&tree.UpdatedAt,
+		tree.ID,
+		tree.Name,
+		tree.CreatedAt,
+		tree.UpdatedAt,
 	)
 	if err != nil {
 		return err
@@ -88,6 +89,9 @@ func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*
 		&tree.CreatedAt,
 		&tree.UpdatedAt,
 	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("no knowledge tree found for id %s", id.String())
+		}
 		return nil, err
 	}
 
@@ -110,6 +114,9 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 		&tree.CreatedAt,
 		&tree.UpdatedAt,
 	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("no knowledge tree found with name %s", name)
+		}
 		return nil, err
 	}
 
@@ -117,12 +124,19 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 }
 
 func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
-	tag, err := r.conn.Exec(ctx, `
-			DELETE FROM ktrees
-			WHERE id=$1
-		`,
-		id,
-	)
+	tx, err := r.conn.BeginTx(ctx, pgx.TxOptions{})
+
+	if err != nil {
+		return err
+	}
+
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, "DELETE FROM nodes WHERE graph_id = $1", id); err != nil {
+		return err
+	}
+
+	tag, err := tx.Exec(ctx, "DELETE FROM ktrees WHERE id = $1", id)
 
 	if err != nil {
 		return err
@@ -132,5 +146,5 @@ func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) 
 		return errors.New("ktree not found")
 	}
 
-	return nil
+	return tx.Commit(ctx)
 }
