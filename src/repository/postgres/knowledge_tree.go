@@ -52,6 +52,23 @@ func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.Knowled
 }
 
 func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.KnowledgeTree) error {
+	tag, err := r.conn.Exec(ctx, `
+			INSERT INTO ktrees (id, name, created_at, updated_at)
+			VALUES ($1, $2, $3, $4)
+		`,
+		&tree.ID,
+		&tree.Name,
+		&tree.CreatedAt,
+		&tree.UpdatedAt,
+	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return errors.New("ktree could not be created")
+	}
+
 	return nil
 }
 
