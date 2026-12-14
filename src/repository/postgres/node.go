@@ -24,14 +24,14 @@ func (r *NodeRepository) Create(ctx context.Context, node *domain.Node) error {
 			INSERT INTO nodes (id, ktree_id, parent_id, name, status, position, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		`,
-		&node.ID,
-		&node.GraphID,
-		&node.ParentID,
-		&node.Name,
-		&node.Status,
-		&node.Position,
-		&node.CreatedAt,
-		&node.UpdatedAt,
+		node.ID,
+		node.GraphID,
+		node.ParentID,
+		node.Name,
+		node.Status,
+		node.Position,
+		node.CreatedAt,
+		node.UpdatedAt,
 	)
 
 	if err != nil {
@@ -39,7 +39,7 @@ func (r *NodeRepository) Create(ctx context.Context, node *domain.Node) error {
 	}
 
 	if tag.RowsAffected() == 0 {
-		return errors.New("node could not be created")
+		return fmt.Errorf("node %s could not be created", node.ID.String())
 	}
 
 	return nil
@@ -127,7 +127,7 @@ func (r *NodeRepository) Search(ctx context.Context, query string, limit int) ([
 
 	// shortest names first, so exact and near-exact matches come out on top
 	return r.queryForCollection(ctx, `
-			SELECT id, graph_id, parent_id, name, status, position, created_at, updated_at
+			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
 			FROM nodes
 			WHERE name LIKE $1 ESCAPE '\'
 			ORDER BY length(name), name
@@ -147,6 +147,27 @@ func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID uuid.U
 }
 
 func (r *NodeRepository) Update(ctx context.Context, node *domain.Node) error {
+	tag, err := r.conn.Exec(ctx, `
+			UPDATE nodes
+			SET ktree_id = $1, parent_id = $2, name = $3, status = $4, position = $5, updated_at = $6
+			WHERE id = $7
+		`,
+		node.GraphID,
+		node.ParentID,
+		node.Name,
+		node.Status,
+		node.Position,
+		node.UpdatedAt,
+		node.ID,
+	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("node %s could not be updated", node.ID.String())
+	}
+
 	return nil
 }
 
@@ -158,7 +179,7 @@ func (r *NodeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if tag.RowsAffected() == 0 {
-		return err
+		return fmt.Errorf("node %s could not be deleted", id.String())
 	}
 
 	return nil
