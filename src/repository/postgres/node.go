@@ -89,6 +89,38 @@ func (r *NodeRepository) FindByIDPrefix(ctx context.Context, prefix string) ([]*
 	)
 }
 
+func (r *NodeRepository) FindByTree(ctx context.Context, treeID uuid.UUID) ([]*domain.Node, error) {
+	return r.queryForCollection(ctx, `
+			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
+			FROM nodes
+			WHERE ktree_id = $1
+		`,
+		treeID,
+	)
+}
+
+func (r *NodeRepository) FindRoots(ctx context.Context, treeID uuid.UUID) ([]*domain.Node, error) {
+	return r.queryForCollection(ctx, `
+			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
+			FROM nodes
+			WHERE ktree_id = $1 AND parent_id IS NULL
+			ORDER BY position
+		`,
+		treeID,
+	)
+}
+
+func (r *NodeRepository) FindChildren(ctx context.Context, parentID uuid.UUID) ([]*domain.Node, error) {
+	return r.queryForCollection(ctx, `
+			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
+			FROM nodes
+			WHERE parent_id = $1
+			ORDER BY position
+		`,
+		parentID,
+	)
+}
+
 func (r *NodeRepository) queryForCollection(ctx context.Context, query string, args ...any) ([]*domain.Node, error) {
 	rows, err := r.conn.Query(ctx, query, args...)
 
