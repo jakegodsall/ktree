@@ -26,14 +26,14 @@ func (r *NodeRepository) Create(ctx context.Context, node *domain.Node) error {
 			INSERT INTO nodes (id, graph_id, parent_id, name, status, position, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		`,
-		&node.ID,
-		&node.GraphID,
-		&node.ParentID,
-		&node.Name,
-		&node.Status,
-		&node.Position,
-		&node.CreatedAt,
-		&node.UpdatedAt,
+		node.ID,
+		node.GraphID,
+		node.ParentID,
+		node.Name,
+		node.Status,
+		node.Position,
+		node.CreatedAt,
+		node.UpdatedAt,
 	)
 
 	if err != nil {
@@ -189,13 +189,13 @@ func (r *NodeRepository) Update(ctx context.Context, node *domain.Node) error {
 			SET graph_id = ?, parent_id = ?, name = ?, status = ?, position = ?, updated_at = ?
 			WHERE id = ?
 		`,
-		&node.GraphID,
-		&node.ParentID,
-		&node.Name,
-		&node.Status,
-		&node.Position,
-		&node.UpdatedAt,
-		&node.ID,
+		node.GraphID,
+		node.ParentID,
+		node.Name,
+		node.Status,
+		node.Position,
+		node.UpdatedAt,
+		node.ID,
 	)
 
 	if err != nil {
@@ -224,13 +224,7 @@ func (r *NodeRepository) InsertAt(ctx context.Context, node *domain.Node, index 
 
 	defer tx.Rollback()
 
-	positions, err := siblingPositions(ctx, tx, node.GraphID, node.ParentID, uuid.Nil)
-
-	if err != nil {
-		return err
-	}
-
-	node.Position = positionForIndex(positions, index)
+	node.Position = uint16(index)
 
 	if err := shiftSiblings(ctx, tx, node.GraphID, node.ParentID, node.Position, uuid.Nil); err != nil {
 		return err
@@ -326,15 +320,7 @@ func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID *uuid.
 		return err
 	}
 
-	positions, err := siblingPositions(ctx, tx, graphID, parentID, id)
-
-	if err != nil {
-		return err
-	}
-
-	position := positionForIndex(positions, index)
-
-	if err := shiftSiblings(ctx, tx, graphID, parentID, position, id); err != nil {
+	if err := shiftSiblings(ctx, tx, graphID, parentID, uint16(index), id); err != nil {
 		return err
 	}
 
@@ -342,7 +328,7 @@ func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID *uuid.
 		ctx,
 		"UPDATE nodes SET parent_id = ?, position = ?, updated_at = ? WHERE id = ?",
 		parentArg(parentID),
-		position,
+		uint16(index),
 		time.Now(),
 		id,
 	)
@@ -410,58 +396,6 @@ func parentArg(parentID *uuid.UUID) any {
 	}
 
 	return parentID.String()
-}
-
-// siblingPositions returns the positions under a parent in order, leaving
-// out exclude (uuid.Nil excludes nothing).
-func siblingPositions(ctx context.Context, tx *sql.Tx, graphID uuid.UUID, parentID *uuid.UUID, exclude uuid.UUID) ([]uint16, error) {
-	rows, err := tx.QueryContext(ctx, `
-			SELECT position FROM nodes
-			WHERE graph_id = ? AND parent_id IS ? AND id <> ?
-			ORDER BY position
-		`,
-		graphID,
-		parentArg(parentID),
-		exclude,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	defer rows.Close()
-
-	positions := []uint16{}
-
-	for rows.Next() {
-		var p uint16
-
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-
-		positions = append(positions, p)
-	}
-
-	return positions, rows.Err()
-}
-
-// positionForIndex converts a 0-based index among siblings into a position
-// value. Indexes past the end append.
-func positionForIndex(positions []uint16, index int) uint16 {
-	if index < 0 {
-		index = 0
-	}
-
-	if index < len(positions) {
-		return positions[index]
-	}
-
-	if len(positions) == 0 {
-		return 0
-	}
-
-	return positions[len(positions)-1] + 1
 }
 
 // shiftSiblings moves siblings at or after position down one to make room.
