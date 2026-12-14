@@ -172,17 +172,53 @@ func (r *NodeRepository) Update(ctx context.Context, node *domain.Node) error {
 }
 
 func (r *NodeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
-	tag, err := r.conn.Exec(ctx, "DELETE FROM nodes WHERE id = $1", id)
+	tx, err := r.conn.BeginTx(ctx, pgx.TxOptions{})
 
 	if err != nil {
 		return err
 	}
 
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("node %s could not be deleted", id.String())
+	defer tx.Rollback(ctx)
+
+	var ktreeID uuid.UUID
+	var parentID *uuid.UUID
+	var position uint16
+
+	if err := tx.QueryRow(ctx, "SELECT ktree_id, parent_id, position FROM nodes WHERE id = $1", id).
+		Scan(&ktreeID, &parentID, &position); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("node %s could not be deleted", id.String())
+			}
+			return err
+		}
+
+	_, err = tx.Exec(ctx, `
+			WITH RECURSIVE subtree(id) AS (
+				SELECT $1
+				UNION ALL
+				SELECT n.id FROM nodes n JOIN subtree s ON n.parent_id = s.id
+			)
+			DELETE FROM nodes WHERE id IN subtree
+		`,
+		id,
+	)
+
+	if err != nil {
+		return err
 	}
 
-	return nil
+	if err := r.closeGap(
+		ctx,
+		tx,
+		ktreeID,
+		parentID,
+		position,
+		id,
+	); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *NodeRepository) queryForCollection(ctx context.Context, query string, args ...any) ([]*domain.Node, error) {
@@ -218,4 +254,33 @@ func (r *NodeRepository) queryForCollection(ctx context.Context, query string, a
 	}
 
 	return nodes, nil
+}
+
+func (r *NodeRepository) closeGap(
+	ctx context.Context,
+	tx pgx.Tx,
+	ktreeID uuid.UUID,
+	parentID *uuid.UUID,
+	position uint16,
+	exclude uuid.UUID,
+) error {
+	_, err := tx.Exec(ctx, `
+			UPDATE nodes
+			SET position = position -1
+			WHERE
+				ktree_id = $1
+			AND
+				parent_id IS $2
+			AND
+				position > $3
+			AND
+				id <> $4
+		`,
+		ktreeID,
+		parentID,
+		position,
+		exclude,
+	)
+
+	return err
 }
