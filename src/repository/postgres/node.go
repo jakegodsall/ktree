@@ -121,6 +121,49 @@ func (r *NodeRepository) FindChildren(ctx context.Context, parentID uuid.UUID) (
 	)
 }
 
+func (r *NodeRepository) Search(ctx context.Context, query string, limit int) ([]*domain.Node, error) {
+	// escape LIKE wildcards so "%" and "_" in the query match literally
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
+
+	// shortest names first, so exact and near-exact matches come out on top
+	return r.queryForCollection(ctx, `
+			SELECT id, graph_id, parent_id, name, status, position, created_at, updated_at
+			FROM nodes
+			WHERE name LIKE $1 ESCAPE '\'
+			ORDER BY length(name), name
+			LIMIT $2
+		`,
+		"%"+escaped+"%",
+		limit,
+	)
+}
+
+func (r *NodeRepository) InsertAt(ctx context.Context, node *domain.Node, index int) error {
+	return nil
+}
+
+func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID uuid.UUID, index int) error {
+	return nil
+}
+
+func (r *NodeRepository) Update(ctx context.Context, node *domain.Node) error {
+	return nil
+}
+
+func (r *NodeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
+	tag, err := r.conn.Exec(ctx, "DELETE FROM nodes WHERE id = $1", id)
+
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return err
+	}
+
+	return nil
+}
+
 func (r *NodeRepository) queryForCollection(ctx context.Context, query string, args ...any) ([]*domain.Node, error) {
 	rows, err := r.conn.Query(ctx, query, args...)
 
