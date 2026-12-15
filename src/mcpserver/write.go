@@ -453,7 +453,7 @@ func (h *handlers) addPrerequisite(ctx context.Context, req *mcp.CallToolRequest
 		return nil, nil, err
 	}
 
-	err = h.repos.Prerequisites.Create(prerequisite)
+	err = h.repos.Prerequisites.Create(ctx, prerequisite)
 
 	if errors.Is(err, domain.ErrPrerequisiteCycle) {
 		return nil, nil, fmt.Errorf("%s already depends on %s, so it can't also be required by it", required.Name, node.Name)
@@ -473,7 +473,7 @@ func (h *handlers) removePrerequisite(ctx context.Context, req *mcp.CallToolRequ
 		return nil, nil, err
 	}
 
-	if err := h.repos.Prerequisites.Delete(node.ID, required.ID); err != nil {
+	if err := h.repos.Prerequisites.DeleteByID(ctx, node.ID, required.ID); err != nil {
 		return nil, nil, err
 	}
 
@@ -610,7 +610,7 @@ func (h *handlers) tagNode(ctx context.Context, req *mcp.CallToolRequest, in tag
 		return nil, nil, err
 	}
 
-	if err := h.repos.Tags.Create(tag); err != nil {
+	if err := h.repos.Tags.Create(ctx, tag); err != nil {
 		return nil, nil, err
 	}
 
@@ -624,7 +624,7 @@ func (h *handlers) untagNode(ctx context.Context, req *mcp.CallToolRequest, in t
 		return nil, nil, err
 	}
 
-	if err := h.repos.Tags.Delete(node.ID, in.Tag); err != nil {
+	if err := h.repos.Tags.DeleteByID(ctx, node.ID, in.Tag); err != nil {
 		return nil, nil, err
 	}
 

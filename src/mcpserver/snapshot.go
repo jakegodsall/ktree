@@ -53,7 +53,7 @@ func (h *handlers) snapshot(ctx context.Context, tree *domain.KTree) (*snapshot,
 		s.children[parent] = append(s.children[parent], n)
 	}
 
-	tags, err := h.repos.Tags.GetAll()
+	tags, err := h.repos.Tags.GetAll(ctx)
 
 	if err != nil {
 		return nil, err
@@ -65,7 +65,7 @@ func (h *handlers) snapshot(ctx context.Context, tree *domain.KTree) (*snapshot,
 		}
 	}
 
-	prerequisites, err := h.repos.Prerequisites.GetAll()
+	prerequisites, err := h.repos.Prerequisites.GetAll(ctx)
 
 	if err != nil {
 		return nil, err

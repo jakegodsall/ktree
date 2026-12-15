@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"jakegodsall/ktree/src/domain"
@@ -18,8 +19,8 @@ func NewNodeTagRepository(db *sql.DB) *NodeTagRepository {
 	}
 }
 
-func (r *NodeTagRepository) Create(tag *domain.NodeTag) error {
-	res, err := r.db.Exec(`
+func (r *NodeTagRepository) Create(ctx context.Context, tag *domain.NodeTag) error {
+	res, err := r.db.ExecContext(ctx, `
 			INSERT INTO node_tags (node_id, tag, created_at)
 			VALUES (?, ?, ?)
 		`,
@@ -49,16 +50,16 @@ func (r *NodeTagRepository) Create(tag *domain.NodeTag) error {
 	return nil
 }
 
-func (r *NodeTagRepository) GetAll() ([]*domain.NodeTag, error) {
-	return r.query(`
+func (r *NodeTagRepository) GetAll(ctx context.Context) ([]*domain.NodeTag, error) {
+	return r.query(ctx, `
 			SELECT node_id, tag, created_at
 			FROM node_tags
 			ORDER BY tag
 		`)
 }
 
-func (r *NodeTagRepository) FindByNode(nodeID uuid.UUID) ([]*domain.NodeTag, error) {
-	return r.query(`
+func (r *NodeTagRepository) FindByNode(ctx context.Context, nodeID uuid.UUID) ([]*domain.NodeTag, error) {
+	return r.query(ctx, `
 			SELECT node_id, tag, created_at
 			FROM node_tags
 			WHERE node_id = ?
@@ -68,8 +69,8 @@ func (r *NodeTagRepository) FindByNode(nodeID uuid.UUID) ([]*domain.NodeTag, err
 	)
 }
 
-func (r *NodeTagRepository) FindByTag(tag string) ([]*domain.NodeTag, error) {
-	return r.query(`
+func (r *NodeTagRepository) FindByTag(ctx context.Context, tag string) ([]*domain.NodeTag, error) {
+	return r.query(ctx, `
 			SELECT node_id, tag, created_at
 			FROM node_tags
 			WHERE tag = ?
@@ -78,10 +79,10 @@ func (r *NodeTagRepository) FindByTag(tag string) ([]*domain.NodeTag, error) {
 	)
 }
 
-func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
+func (r *NodeTagRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, tag string) error {
 	tag = domain.NormaliseTag(tag)
 
-	res, err := r.db.Exec(
+	res, err := r.db.ExecContext(ctx,
 		"DELETE FROM node_tags WHERE node_id = ? AND tag = ?",
 		nodeID,
 		tag,
@@ -104,8 +105,8 @@ func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
 	return nil
 }
 
-func (r *NodeTagRepository) query(query string, args ...any) ([]*domain.NodeTag, error) {
-	rows, err := r.db.Query(query, args...)
+func (r *NodeTagRepository) query(ctx context.Context, query string, args ...any) ([]*domain.NodeTag, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 
 	if err != nil {
 		return nil, err
