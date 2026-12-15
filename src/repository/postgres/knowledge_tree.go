@@ -4,22 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-type KnowledgeTreeRepository struct {
+type KTreeRepository struct {
 	conn *pgx.Conn
 }
 
-func NewKnowledgeTreeRepository(conn *pgx.Conn) *KnowledgeTreeRepository {
-	return &KnowledgeTreeRepository{conn: conn}
+func NewKTreeRepository(conn *pgx.Conn) *KTreeRepository {
+	return &KTreeRepository{conn: conn}
 }
 
-func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.KnowledgeTree, error) {
-	rows, err := r.conn.Query(ctx, `
+func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
+	rows, err := r.conn.Query(context.Background(), `
 		SELECT id, name, created_at, updated_at
 		FROM ktrees
 	`)
@@ -28,10 +28,10 @@ func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.Knowled
 	}
 	defer rows.Close()
 
-	var trees []*domain.KnowledgeTree
+	var trees []*domain.KTree
 
 	for rows.Next() {
-		tree := &domain.KnowledgeTree{}
+		tree := &domain.KTree{}
 
 		if err = rows.Scan(
 			&tree.ID,
@@ -52,8 +52,43 @@ func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.Knowled
 	return trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.KnowledgeTree) error {
-	tag, err := r.conn.Exec(ctx, `
+func (r *KTreeRepository) GetAllSorted() ([]*domain.KTree, error) {
+	rows, err := r.conn.Query(context.Background(), `
+		SELECT id, name, created_at, updated_at
+		FROM ktrees
+		ORDER BY name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var trees []*domain.KTree
+
+	for rows.Next() {
+		tree := &domain.KTree{}
+
+		if err = rows.Scan(
+			&tree.ID,
+			&tree.Name,
+			&tree.CreatedAt,
+			&tree.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		trees = append(trees, tree)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return trees, nil
+}
+
+func (r *KTreeRepository) Create(tree *domain.KTree) error {
+	tag, err := r.conn.Exec(context.Background(), `
 			INSERT INTO ktrees (id, name, created_at, updated_at)
 			VALUES ($1, $2, $3, $4)
 		`,
@@ -73,8 +108,8 @@ func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.Knowl
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.KnowledgeTree, error) {
-	row := r.conn.QueryRow(ctx, `
+func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
+	row := r.conn.QueryRow(context.Background(), `
 			SELECT id, name, created_at, updated_at
 			FROM ktrees
 			WHERE id=$1
@@ -82,7 +117,7 @@ func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*
 		id,
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 	if err := row.Scan(
 		&tree.ID,
 		&tree.Name,
@@ -98,8 +133,8 @@ func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (*domain.KnowledgeTree, error) {
-	row := r.conn.QueryRow(ctx, `
+func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
+	row := r.conn.QueryRow(context.Background(), `
 			SELECT id, name, created_at, updated_at
 			FROM ktrees
 			WHERE name=$1
@@ -107,7 +142,7 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 		name,
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 	if err := row.Scan(
 		&tree.ID,
 		&tree.Name,
@@ -123,7 +158,8 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
+func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
+	ctx := context.Background()
 	tx, err := r.conn.BeginTx(ctx, pgx.TxOptions{})
 
 	if err != nil {

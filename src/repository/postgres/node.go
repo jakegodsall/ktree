@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -122,10 +122,8 @@ func (r *NodeRepository) FindChildren(ctx context.Context, parentID uuid.UUID) (
 }
 
 func (r *NodeRepository) Search(ctx context.Context, query string, limit int) ([]*domain.Node, error) {
-	// escape LIKE wildcards so "%" and "_" in the query match literally
 	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
 
-	// shortest names first, so exact and near-exact matches come out on top
 	return r.queryForCollection(ctx, `
 			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at
 			FROM nodes
@@ -142,7 +140,15 @@ func (r *NodeRepository) InsertAt(ctx context.Context, node *domain.Node, index 
 	return nil
 }
 
-func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID uuid.UUID, index int) error {
+func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID *uuid.UUID, index int) error {
+	return nil
+}
+
+func (r *NodeRepository) PromoteToTree(ctx context.Context, nodeID uuid.UUID, newTree *domain.KTree) error {
+	return nil
+}
+
+func (r *NodeRepository) DemoteTree(ctx context.Context, treeID uuid.UUID, node *domain.Node, index int, newTree *domain.KTree) error {
 	return nil
 }
 
@@ -186,11 +192,11 @@ func (r *NodeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 
 	if err := tx.QueryRow(ctx, "SELECT ktree_id, parent_id, position FROM nodes WHERE id = $1", id).
 		Scan(&ktreeID, &parentID, &position); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("node %s could not be deleted", id.String())
-			}
-			return err
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("node %s could not be deleted", id.String())
 		}
+		return err
+	}
 
 	_, err = tx.Exec(ctx, `
 			WITH RECURSIVE subtree(id) AS (
@@ -207,14 +213,7 @@ func (r *NodeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 
-	if err := r.closeGap(
-		ctx,
-		tx,
-		ktreeID,
-		parentID,
-		position,
-		id,
-	); err != nil {
+	if err := r.closeGap(ctx, tx, ktreeID, parentID, position, id); err != nil {
 		return err
 	}
 
@@ -266,7 +265,7 @@ func (r *NodeRepository) closeGap(
 ) error {
 	_, err := tx.Exec(ctx, `
 			UPDATE nodes
-			SET position = position -1
+			SET position = position - 1
 			WHERE
 				ktree_id = $1
 			AND
