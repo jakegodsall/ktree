@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
 	"strings"
 	"time"
 
@@ -334,6 +334,146 @@ func (r *NodeRepository) Move(ctx context.Context, id uuid.UUID, parentID *uuid.
 	)
 
 	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+func (r *NodeRepository) PromoteToTree(ctx context.Context, nodeID uuid.UUID, newTree *domain.KTree) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var graphID uuid.UUID
+	var parentID *uuid.UUID
+	var position uint16
+
+	err = tx.QueryRowContext(ctx, "SELECT graph_id, parent_id, position FROM nodes WHERE id = ?", nodeID).
+		Scan(&graphID, &parentID, &position)
+	if err == sql.ErrNoRows {
+		return fmt.Errorf("no node found for id %s", nodeID)
+	}
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx,
+		"INSERT INTO knowledge_trees (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)",
+		newTree.ID, newTree.Name, newTree.CreatedAt, newTree.UpdatedAt,
+	)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+
+	_, err = tx.ExecContext(ctx, `
+			WITH RECURSIVE subtree(id) AS (
+				SELECT ?
+				UNION ALL
+				SELECT n.id FROM nodes n JOIN subtree s ON n.parent_id = s.id
+			)
+			UPDATE nodes SET graph_id = ?, updated_at = ?
+			WHERE id IN (SELECT id FROM subtree)
+		`, nodeID, newTree.ID, now)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx,
+		"UPDATE nodes SET parent_id = NULL, position = 0, updated_at = ? WHERE id = ?",
+		now, nodeID,
+	)
+	if err != nil {
+		return err
+	}
+
+	if err := closeGap(ctx, tx, graphID, parentID, position, nodeID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+func (r *NodeRepository) DemoteTree(ctx context.Context, treeID uuid.UUID, node *domain.Node, index int, newTree *domain.KTree) error {
+	if node.GraphID == treeID {
+		return fmt.Errorf("a tree can't be demoted into itself")
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var exists bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM knowledge_trees WHERE id = ?)", treeID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("no knowledge tree found for id %s", treeID)
+	}
+
+	if newTree != nil {
+		_, err = tx.ExecContext(ctx,
+			"INSERT INTO knowledge_trees (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)",
+			newTree.ID, newTree.Name, newTree.CreatedAt, newTree.UpdatedAt,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	if node.ParentID != nil {
+		var parentGraph uuid.UUID
+		err := tx.QueryRowContext(ctx, "SELECT graph_id FROM nodes WHERE id = ?", *node.ParentID).Scan(&parentGraph)
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("no node found for id %s", *node.ParentID)
+		}
+		if err != nil {
+			return err
+		}
+		if parentGraph != node.GraphID {
+			return fmt.Errorf("parent %s is not in tree %s", *node.ParentID, node.GraphID)
+		}
+	}
+
+	node.Position = uint16(index)
+
+	if err := shiftSiblings(ctx, tx, node.GraphID, node.ParentID, node.Position, uuid.Nil); err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, `
+			INSERT INTO nodes (id, graph_id, parent_id, name, status, position, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`,
+		node.ID, node.GraphID, parentArg(node.ParentID), node.Name, node.Status, node.Position, node.CreatedAt, node.UpdatedAt,
+	)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+
+	// the old top-level nodes keep their positions, now as node's children
+	_, err = tx.ExecContext(ctx,
+		"UPDATE nodes SET parent_id = ?, updated_at = ? WHERE graph_id = ? AND parent_id IS NULL",
+		node.ID, now, treeID,
+	)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, "UPDATE nodes SET graph_id = ?, updated_at = ? WHERE graph_id = ?", node.GraphID, now, treeID)
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx, "DELETE FROM knowledge_trees WHERE id = ?", treeID); err != nil {
 		return err
 	}
 

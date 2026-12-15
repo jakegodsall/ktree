@@ -2,7 +2,7 @@ package memory
 
 import (
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
 	"sort"
 	"strings"
 
@@ -168,6 +168,14 @@ func (r *NodeRepository) Move(id uuid.UUID, parentID *uuid.UUID, index int) erro
 	node.Position = position
 	node.Touch()
 	return nil
+}
+
+func (r *NodeRepository) PromoteToTree(nodeID uuid.UUID, newTree *domain.KTree) error {
+	return fmt.Errorf("PromoteToTree not implemented in memory repository")
+}
+
+func (r *NodeRepository) DemoteTree(treeID uuid.UUID, node *domain.Node, index int, newTree *domain.KTree) error {
+	return fmt.Errorf("DemoteTree not implemented in memory repository")
 }
 
 func (r *NodeRepository) DeleteByID(id uuid.UUID) error {

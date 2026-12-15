@@ -6,9 +6,9 @@ package mcpserver
 import (
 	"context"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
-	"jakegodsall/knowledge-graph/src/lookup"
-	"jakegodsall/knowledge-graph/src/repository"
+	"jakegodsall/ktree/src/domain"
+	"jakegodsall/ktree/src/lookup"
+	"jakegodsall/ktree/src/repository"
 	"sort"
 	"strings"
 
@@ -29,7 +29,7 @@ Large trees run to 1,000+ topics, so explore progressively: list_trees, then get
 
 // Repositories are the stores the server reads from.
 type Repositories struct {
-	Trees         repository.KnowledgeTreeRepository
+	Trees         repository.KTreeRepository
 	Nodes         repository.NodeRepository
 	Prerequisites repository.PrerequisiteRepository
 	Tags          repository.NodeTagRepository
@@ -64,6 +64,12 @@ func New(repos Repositories) *mcp.Server {
 			"Matching is literal, so search a word stem to catch variants: \"polic\" finds both \"Policy\" and \"Policies\".",
 		Annotations: readOnly,
 	}, h.searchNodes)
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "show_node",
+		Description: "Show the complete tree structure beneath a node, expanded to full depth. Use this when the user names a topic and wants to see everything underneath it.",
+		Annotations: readOnly,
+	}, h.showNode)
 
 	h.addWriteTools(server)
 
@@ -140,7 +146,7 @@ func (h *handlers) getTree(ctx context.Context, req *mcp.CallToolRequest, in get
 	}
 
 	var start *domain.Node
-	var tree *domain.KnowledgeTree
+	var tree *domain.KTree
 	var err error
 
 	if in.Node != "" {
@@ -166,7 +172,7 @@ func (h *handlers) getTree(ctx context.Context, req *mcp.CallToolRequest, in get
 
 // outline renders a whole tree (start nil) or one branch of it, depth levels
 // deep.
-func (h *handlers) outline(tree *domain.KnowledgeTree, start *domain.Node, depth int) (string, error) {
+func (h *handlers) outline(tree *domain.KTree, start *domain.Node, depth int) (string, error) {
 	snap, err := h.snapshot(tree)
 
 	if err != nil {
@@ -263,6 +269,33 @@ func (h *handlers) searchNodes(ctx context.Context, req *mcp.CallToolRequest, in
 	}
 
 	return text(out.String()), nil, nil
+}
+
+type showNodeInput struct {
+	Node string `json:"node" jsonschema:"node ID or ID prefix, as shown by search_nodes or get_tree"`
+}
+
+func (h *handlers) showNode(ctx context.Context, req *mcp.CallToolRequest, in showNodeInput) (*mcp.CallToolResult, any, error) {
+	if in.Node == "" {
+		return nil, nil, fmt.Errorf("node is required")
+	}
+
+	start, err := lookup.Node(h.repos.Nodes, in.Node)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	tree, err := h.repos.Trees.FindByID(start.GraphID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	outline, err := h.outline(tree, start, -1)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return text(outline), nil, nil
 }
 
 func status(n *domain.Node) string {

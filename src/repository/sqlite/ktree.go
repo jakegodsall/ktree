@@ -1,26 +1,26 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
+	"strings"
 
 	"github.com/google/uuid"
 )
 
-type KnowledgeTreeRepository struct {
+type KTreeRepository struct {
 	db *sql.DB
 }
 
-func NewKnowledgeTreeRepository(db *sql.DB) *KnowledgeTreeRepository {
-	return &KnowledgeTreeRepository{
+func NewKTreeRepository(db *sql.DB) *KTreeRepository {
+	return &KTreeRepository{
 		db: db,
 	}
 }
 
-func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.KnowledgeTree, error) {
-	rows, err := r.db.QueryContext(ctx, `
+func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
+	rows, err := r.db.Query(`
 		SELECT id, name, created_at, updated_at
 		FROM knowledge_trees
 	`)
@@ -31,10 +31,10 @@ func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.Knowled
 
 	defer rows.Close()
 
-	trees := []*domain.KnowledgeTree{}
+	trees := []*domain.KTree{}
 
 	for rows.Next() {
-		tree := &domain.KnowledgeTree{}
+		tree := &domain.KTree{}
 
 		if err := rows.Scan(
 			&tree.ID,
@@ -55,8 +55,43 @@ func (r *KnowledgeTreeRepository) GetAll(ctx context.Context) ([]*domain.Knowled
 	return trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.KnowledgeTree) error {
-	res, err := r.db.ExecContext(ctx, `
+func (r *KTreeRepository) GetAllSorted() ([]*domain.KTree, error) {
+	rows, err := r.db.Query(`
+		SELECT id, name, created_at, updated_at
+		FROM knowledge_trees
+		ORDER BY name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	trees := []*domain.KTree{}
+
+	for rows.Next() {
+		tree := &domain.KTree{}
+
+		if err := rows.Scan(
+			&tree.ID,
+			&tree.Name,
+			&tree.CreatedAt,
+			&tree.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		trees = append(trees, tree)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return trees, nil
+}
+
+func (r *KTreeRepository) Create(tree *domain.KTree) error {
+	res, err := r.db.Exec(`
 			INSERT INTO knowledge_trees (id, name, created_at, updated_at)
 			VALUES (?, ?, ?, ?)
 		`,
@@ -82,8 +117,8 @@ func (r *KnowledgeTreeRepository) Create(ctx context.Context, tree *domain.Knowl
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.KnowledgeTree, error) {
-	row := r.db.QueryRowContext(ctx, `
+func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
+	row := r.db.QueryRow(`
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
 			WHERE id = ?
@@ -91,7 +126,7 @@ func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*
 		id,
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 
 	if err := row.Scan(
 		&tree.ID,
@@ -108,16 +143,16 @@ func (r *KnowledgeTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (*domain.KnowledgeTree, error) {
-	row := r.db.QueryRowContext(ctx, `
+func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
+	row := r.db.QueryRow(`
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
-			WHERE name = ?
+			WHERE LOWER(name) = LOWER(?)
 		`,
-		name,
+		strings.ToLower(name),
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 
 	if err := row.Scan(
 		&tree.ID,
@@ -134,8 +169,8 @@ func (r *KnowledgeTreeRepository) FindByName(ctx context.Context, name string) (
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
+	tx, err := r.db.Begin()
 
 	if err != nil {
 		return err
@@ -144,11 +179,11 @@ func (r *KnowledgeTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) 
 	defer tx.Rollback()
 
 	// nodes.graph_id has no foreign key, so remove the tree's nodes first.
-	if _, err := tx.ExecContext(ctx, "DELETE FROM nodes WHERE graph_id = ?", id); err != nil {
+	if _, err := tx.Exec("DELETE FROM nodes WHERE graph_id = ?", id); err != nil {
 		return err
 	}
 
-	res, err := tx.ExecContext(ctx, "DELETE FROM knowledge_trees WHERE id = ?", id)
+	res, err := tx.Exec("DELETE FROM knowledge_trees WHERE id = ?", id)
 
 	if err != nil {
 		return err
