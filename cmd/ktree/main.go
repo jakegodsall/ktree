@@ -1,69 +1,77 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"fmt"
+	"jakegodsall/ktree/src/config"
+	"jakegodsall/ktree/src/repository/postgres"
 	"jakegodsall/ktree/src/repository/sqlite"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	_ "github.com/mattn/go-sqlite3"
 )
-
-type Config struct {
-	DBPath string
-}
-
-func defaultConfig() Config {
-	home, _ := os.UserHomeDir()
-	return Config{
-		DBPath: filepath.Join(home, ".ktree", "ktree.db"),
-	}
-}
-
 
 //go:embed migrations
 var migrations embed.FS
 
 func main() {
-	config := defaultConfig()
+	cfg := config.DefaultConfig()
 
-	if err := os.MkdirAll(filepath.Dir(config.DBPath), 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "could not create data directory: %v\n", err)
+	if err := cfg.CreateConfigDir(); err != nil {
+		fmt.Fprintf(os.Stderr, err.Error())
 		os.Exit(1)
 	}
 
-	// WAL and a busy timeout let the CLI and the MCP server share the file
-	// without "database is locked" errors.
-	// SetMaxIdleConns(0) ensures connections are closed when idle so the WAL
-	// shared-memory lock is released, allowing Google Drive to sync the file
-	// between machines.
-	db, err := sql.Open("sqlite3", config.DBPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
+	var a *app
+
+	switch cfg.DBDriver {
+	case config.SQLiteDriver:
+		db, err := sql.Open("sqlite3", cfg.ConfigDir+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
+			os.Exit(1)
+		}
+		db.SetMaxIdleConns(0)
+		defer func() {
+			db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+			db.Close()
+		}()
+
+		err = runMigrations(db)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error running migrations: %v\n", err)
+			os.Exit(1)
+		}
+
+		a = &app{
+			trees:         sqlite.NewKTreeRepository(db),
+			nodes:         sqlite.NewNodeRepository(db),
+			prerequisites: sqlite.NewPrerequisiteRepository(db),
+			tags:          sqlite.NewNodeTagRepository(db),
+		}
+	case config.PostgresDriver:
+		conn, err := pgx.Connect(context.Background(), "")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
+			os.Exit(1)
+		}
+
+		a = &app{
+			trees:         postgres.NewKTreeRepository(conn),
+			nodes:         postgres.NewNodeRepository(conn),
+			prerequisites: postgres.NewPrerequisiteRepository(conn),
+			tags:          postgres.NewNodeTagRepository(conn),
+		}
+	default:
 		os.Exit(1)
 	}
-	db.SetMaxIdleConns(0)
-	defer func() {
-		db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
-		db.Close()
-	}()
 
-	err = runMigrations(db)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error running migrations: %v\n", err)
-		os.Exit(1)
-	}
 
-	a := &app{
-		trees:         sqlite.NewKTreeRepository(db),
-		nodes:         sqlite.NewNodeRepository(db),
-		prerequisites: sqlite.NewPrerequisiteRepository(db),
-		tags:          sqlite.NewNodeTagRepository(db),
-	}
 
 	commands := map[string]func([]string) error{
 		"list":        a.runList,
