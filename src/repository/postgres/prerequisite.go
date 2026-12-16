@@ -61,7 +61,39 @@ func (r *PrerequisiteRepository) FindByNode(ctx context.Context, nodeID uuid.UUI
 }
 
 func (r *PrerequisiteRepository) FindDependents(ctx context.Context, nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
-	return nil, nil
+	rows, err := r.conn.Query(ctx, `
+			SELECT node_id, requires_node_id, created_at
+			FROM node_prerequisites
+			WHERE requires_node_id = $1
+		`,
+		nodeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	reqs := []*domain.Prerequisite{}
+
+	for rows.Next() {
+		req := &domain.Prerequisite{}
+
+		if err := rows.Scan(
+			&req.NodeID,
+			&req.RequiresNodeID,
+			&req.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		reqs = append(reqs, req)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return reqs, nil
 }
 
 func (r *PrerequisiteRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
