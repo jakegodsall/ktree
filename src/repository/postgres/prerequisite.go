@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"jakegodsall/ktree/src/domain"
 
 	"github.com/google/uuid"
@@ -97,5 +98,19 @@ func (r *PrerequisiteRepository) FindDependents(ctx context.Context, nodeID uuid
 }
 
 func (r *PrerequisiteRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
+	tag, err := r.conn.Exec(ctx, `
+			DELETE FROM node_prerequisites WHERE node_id = $1 AND requires_node_id = $2
+		`,
+		nodeID,
+		requiresNodeID,
+	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("prerequisite %s -> %s could not be deleted", nodeID.String(), requiresNodeID.String())
+	}
+
 	return nil
 }
