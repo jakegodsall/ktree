@@ -22,7 +22,33 @@ func (r *PrerequisiteRepository) Create(ctx context.Context, prerequisite *domai
 }
 
 func (r *PrerequisiteRepository) GetAll(ctx context.Context) ([]*domain.Prerequisite, error) {
-	return nil, nil
+	rows, err := r.conn.Query(ctx, "SELECT node_id, requires_node_id, created_at FROM node_prerequisites")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	reqs := []*domain.Prerequisite{}
+
+	for rows.Next() {
+		req := &domain.Prerequisite{}
+
+		if err := rows.Scan(
+			&req.NodeID,
+			&req.RequiresNodeID,
+			&req.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		reqs = append(reqs, req)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return reqs, nil
 }
 
 func (r *PrerequisiteRepository) FindByNode(ctx context.Context, nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
