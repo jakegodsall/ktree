@@ -69,6 +69,7 @@ func main() {
 		"list":        a.runList,
 		"create":      a.runCreate,
 		"show":        a.runShow,
+		"rename-tree": a.runRenameTree,
 		"delete-tree": a.runDeleteTree,
 		"demote-tree": a.runDemoteTree,
 		"add-node":    a.runAddNode,
