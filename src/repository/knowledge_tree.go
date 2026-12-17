@@ -11,6 +11,7 @@ type KnowledgeTreeRepository interface {
 	Create(tree *domain.KnowledgeTree) error
 	FindByID(id uuid.UUID) (*domain.KnowledgeTree, error)
 	FindByName(name string) (*domain.KnowledgeTree, error)
+	Rename(id uuid.UUID, name string) error
 	// DeleteByID deletes the tree. The SQLite implementation also deletes the
 	// tree's nodes.
 	DeleteByID(id uuid.UUID) error

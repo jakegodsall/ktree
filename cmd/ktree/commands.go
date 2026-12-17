@@ -18,6 +18,7 @@ trees:
   list                                   list all trees
   create <name>                          create a tree
   show <tree>                            show a tree's nodes
+  rename-tree <ktree> <name>             rename an existing tree
   delete-tree <tree>                     delete a tree and all its nodes
 
 nodes:
@@ -111,6 +112,27 @@ func (a *app) runShow(args []string) error {
 	fmt.Printf("%s [%s]  %d/%d complete\n", tree.Name, shortID(tree.ID), completed, len(nodes))
 
 	return a.printNodes(children, uuid.Nil, "")
+}
+
+func (a *app) runRenameTree(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: ktree rename-tree <tree> <name>")
+	}
+
+	tree, err := a.resolveTree(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	old := tree.Name
+
+	if err := a.trees.Rename(tree.ID, args[1]); err != nil {
+		return err
+	}
+
+	fmt.Printf("renamed %s to %s [%s]\n", old, args[1], shortID(tree.ID))
+	return nil
 }
 
 func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID, indent string) error {

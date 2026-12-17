@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"jakegodsall/knowledge-graph/src/domain"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -131,6 +132,34 @@ func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree
 	}
 
 	return tree, nil
+}
+
+func (r *KnowledgeTreeRepository) Rename(id uuid.UUID, name string) error {
+	res, err := r.db.Exec(`
+			UPDATE knowledge_trees
+			SET name = ?, updated_at = ?
+			WHERE id = ?
+		`,
+		name,
+		time.Now(),
+		id,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	count, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if count == 0 {
+		return fmt.Errorf("tree %s not found", id.String())
+	}
+
+	return nil
 }
 
 func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
