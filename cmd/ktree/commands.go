@@ -57,7 +57,11 @@ func (a *app) runList(args []string) error {
 	}
 
 	for _, tree := range trees {
-		fmt.Printf("%s  %s\n", shortID(tree.ID), tree.Name)
+		total, completed, err := a.nodes.CountNodesByTree(tree.ID)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s  %s (%d/%d)\n", shortID(tree.ID), tree.Name, completed, total)
 	}
 
 	return nil
