@@ -247,6 +247,14 @@ func (a *app) runDeleteTree(args []string) error {
 		return err
 	}
 
+	var input string
+	fmt.Printf("Confirm deletion of %s tree: (y/n) ", tree.Name)
+	fmt.Scan(&input)
+
+	if strings.ToLower(input) != "y" {
+		return nil
+	}
+
 	if err := a.trees.DeleteByID(tree.ID); err != nil {
 		return err
 	}
