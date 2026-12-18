@@ -81,7 +81,7 @@ func (a *app) runCreate(args []string) error {
 func (a *app) runShow(args []string) error {
 	flags := flag.NewFlagSet("show", flag.ContinueOnError)
 	nodeArg := flags.String("node", "", "node ID or prefix to start from")
-	depthArg := flags.Int("depth", -1, "depth of tree to display")
+	depthArg := flags.Int("depth", 1, "depth of tree to display")
 	expandArg := flags.Bool("expand", false, "expand completed nodes")
 
 	positional, err := parseArgs(flags, args)
@@ -189,7 +189,6 @@ func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID
 	if depth == 0 {
 		return nil
 	}
-
 
 	siblings := children[parent]
 
