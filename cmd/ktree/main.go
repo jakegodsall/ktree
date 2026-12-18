@@ -16,6 +16,20 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
+<<<<<<< HEAD
+=======
+type Config struct {
+	DBPath string
+}
+
+func defaultConfig() Config {
+	home, _ := os.UserHomeDir()
+	return Config{
+		DBPath: filepath.Join(home, ".ktree", "ktree.db"),
+	}
+}
+
+>>>>>>> develop
 //go:embed migrations
 var migrations embed.FS
 
@@ -27,7 +41,20 @@ func main() {
 		os.Exit(1)
 	}
 
+<<<<<<< HEAD
 	var a *app
+=======
+	db, err := sql.Open("sqlite3", config.DBPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
+		os.Exit(1)
+	}
+	db.SetMaxIdleConns(0)
+	defer func() {
+		db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+		db.Close()
+	}()
+>>>>>>> develop
 
 	switch cfg.DBDriver {
 	case config.SQLiteDriver:
@@ -77,6 +104,7 @@ func main() {
 		"list":        a.runList,
 		"create":      a.runCreate,
 		"show":        a.runShow,
+		"rename-tree": a.runRenameTree,
 		"delete-tree": a.runDeleteTree,
 		"demote-tree": a.runDemoteTree,
 		"add-node":    a.runAddNode,

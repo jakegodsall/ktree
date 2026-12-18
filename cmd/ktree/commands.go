@@ -20,6 +20,7 @@ trees:
   list                                   list all trees
   create <name>                          create a tree
   show <tree> [--node <node>]            show a tree's nodes, optionally from a subtree
+  rename-tree <tree> <name>              rename an existing tree
   delete-tree <tree>                     delete a tree and all its nodes
   demote-tree <tree> (--parent <node> | --into <tree>) [--name <name>]
                                          turn a tree into a node of another
@@ -83,7 +84,7 @@ func (a *app) runShow(args []string) error {
 
 	flags := flag.NewFlagSet("show", flag.ContinueOnError)
 	nodeArg := flags.String("node", "", "node ID or prefix to start from")
-	depthArg := flags.Int("depth", -1, "depth of tree to display")
+	depthArg := flags.Int("depth", 1, "depth of tree to display")
 	expandArg := flags.Bool("expand", false, "expand completed nodes")
 
 	positional, err := parseArgs(flags, args)
@@ -149,6 +150,27 @@ func (a *app) runShow(args []string) error {
 		fmt.Printf("%s %s [%s]\n", status, start.Name, shortID(start.ID))
 	}
 	return a.printNodes(children, start.ID, "", *expandArg, *depthArg)
+}
+
+func (a *app) runRenameTree(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: ktree rename-tree <tree> <name>")
+	}
+
+	tree, err := a.resolveTree(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	old := tree.Name
+
+	if err := a.trees.Rename(tree.ID, args[1]); err != nil {
+		return err
+	}
+
+	fmt.Printf("renamed %s to %s [%s]\n", old, args[1], shortID(tree.ID))
+	return nil
 }
 
 // subtreeCounts returns how many of a node's descendants are complete, and

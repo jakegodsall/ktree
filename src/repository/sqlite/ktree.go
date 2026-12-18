@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"jakegodsall/ktree/src/domain"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -167,6 +168,34 @@ func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
 	}
 
 	return tree, nil
+}
+
+func (r *KTreeRepository) Rename(id uuid.UUID, name string) error {
+	res, err := r.db.Exec(`
+			UPDATE knowledge_trees
+			SET name = ?, updated_at = ?
+			WHERE id = ?
+		`,
+		name,
+		time.Now(),
+		id,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	count, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if count == 0 {
+		return fmt.Errorf("tree %s not found", id.String())
+	}
+
+	return nil
 }
 
 func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
