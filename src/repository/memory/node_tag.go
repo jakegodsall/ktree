@@ -2,7 +2,7 @@ package memory
 
 import (
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
 
 	"github.com/google/uuid"
 )

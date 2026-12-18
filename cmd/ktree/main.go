@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/repository/sqlite"
+	"jakegodsall/ktree/src/repository/sqlite"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,7 +24,6 @@ func defaultConfig() Config {
 	}
 }
 
-
 //go:embed migrations
 var migrations embed.FS
 
@@ -36,13 +35,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	// WAL and a busy timeout let the CLI and the MCP server share the file
-	// without "database is locked" errors
 	db, err := sql.Open("sqlite3", config.DBPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
 		os.Exit(1)
 	}
+	db.SetMaxIdleConns(0)
+	defer func() {
+		db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+		db.Close()
+	}()
 
 	err = runMigrations(db)
 	if err != nil {
@@ -51,7 +53,7 @@ func main() {
 	}
 
 	a := &app{
-		trees:         sqlite.NewKnowledgeTreeRepository(db),
+		trees:         sqlite.NewKTreeRepository(db),
 		nodes:         sqlite.NewNodeRepository(db),
 		prerequisites: sqlite.NewPrerequisiteRepository(db),
 		tags:          sqlite.NewNodeTagRepository(db),
@@ -63,13 +65,15 @@ func main() {
 		"show":        a.runShow,
 		"rename-tree": a.runRenameTree,
 		"delete-tree": a.runDeleteTree,
+		"demote-tree": a.runDemoteTree,
 		"add-node":    a.runAddNode,
+		"move-node":   a.runMoveNode,
 		"update-node": a.runUpdateNode,
 		"delete-node": a.runDeleteNode,
 		"complete":    a.runComplete,
+		"uncomplete":  a.runUncomplete,
 		"require":     a.runRequire,
 		"tag":         a.runTag,
-		"import":      a.runImport,
 		"mcp":         a.runMCP,
 	}
 

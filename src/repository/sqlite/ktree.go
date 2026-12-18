@@ -3,23 +3,24 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"jakegodsall/knowledge-graph/src/domain"
+	"jakegodsall/ktree/src/domain"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-type KnowledgeTreeRepository struct {
+type KTreeRepository struct {
 	db *sql.DB
 }
 
-func NewKnowledgeTreeRepository(db *sql.DB) *KnowledgeTreeRepository {
-	return &KnowledgeTreeRepository{
+func NewKTreeRepository(db *sql.DB) *KTreeRepository {
+	return &KTreeRepository{
 		db: db,
 	}
 }
 
-func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
 	rows, err := r.db.Query(`
 		SELECT id, name, created_at, updated_at
 		FROM knowledge_trees
@@ -31,10 +32,10 @@ func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
 
 	defer rows.Close()
 
-	trees := []*domain.KnowledgeTree{}
+	trees := []*domain.KTree{}
 
 	for rows.Next() {
-		tree := &domain.KnowledgeTree{}
+		tree := &domain.KTree{}
 
 		if err := rows.Scan(
 			&tree.ID,
@@ -55,7 +56,42 @@ func (r *KnowledgeTreeRepository) GetAll() ([]*domain.KnowledgeTree, error) {
 	return trees, nil
 }
 
-func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
+func (r *KTreeRepository) GetAllSorted() ([]*domain.KTree, error) {
+	rows, err := r.db.Query(`
+		SELECT id, name, created_at, updated_at
+		FROM knowledge_trees
+		ORDER BY name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	trees := []*domain.KTree{}
+
+	for rows.Next() {
+		tree := &domain.KTree{}
+
+		if err := rows.Scan(
+			&tree.ID,
+			&tree.Name,
+			&tree.CreatedAt,
+			&tree.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		trees = append(trees, tree)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return trees, nil
+}
+
+func (r *KTreeRepository) Create(tree *domain.KTree) error {
 	res, err := r.db.Exec(`
 			INSERT INTO knowledge_trees (id, name, created_at, updated_at)
 			VALUES (?, ?, ?, ?)
@@ -82,7 +118,7 @@ func (r *KnowledgeTreeRepository) Create(tree *domain.KnowledgeTree) error {
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
 	row := r.db.QueryRow(`
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
@@ -91,7 +127,7 @@ func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree,
 		id,
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 
 	if err := row.Scan(
 		&tree.ID,
@@ -108,16 +144,16 @@ func (r *KnowledgeTreeRepository) FindByID(id uuid.UUID) (*domain.KnowledgeTree,
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree, error) {
+func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
 	row := r.db.QueryRow(`
 			SELECT id, name, created_at, updated_at
 			FROM knowledge_trees
-			WHERE name = ?
+			WHERE LOWER(name) = LOWER(?)
 		`,
-		name,
+		strings.ToLower(name),
 	)
 
-	tree := &domain.KnowledgeTree{}
+	tree := &domain.KTree{}
 
 	if err := row.Scan(
 		&tree.ID,
@@ -134,7 +170,7 @@ func (r *KnowledgeTreeRepository) FindByName(name string) (*domain.KnowledgeTree
 	return tree, nil
 }
 
-func (r *KnowledgeTreeRepository) Rename(id uuid.UUID, name string) error {
+func (r *KTreeRepository) Rename(id uuid.UUID, name string) error {
 	res, err := r.db.Exec(`
 			UPDATE knowledge_trees
 			SET name = ?, updated_at = ?
@@ -162,7 +198,7 @@ func (r *KnowledgeTreeRepository) Rename(id uuid.UUID, name string) error {
 	return nil
 }
 
-func (r *KnowledgeTreeRepository) DeleteByID(id uuid.UUID) error {
+func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
 	tx, err := r.db.Begin()
 
 	if err != nil {
