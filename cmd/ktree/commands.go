@@ -37,7 +37,9 @@ nodes:
 
 study order:
   require <node> <required-node>         learn <node> after <required-node>
+  unrequire <node> <required-node>       remove requirement of <required-node> from <node>
   tag <node> <tag>                       tag a node, e.g. sap-c02
+  untag <node>                           untag a node
 
 <tree> is a tree name or ID. <node> is a node ID or any unique prefix of
 one, as printed by show.`
@@ -631,6 +633,33 @@ func (a *app) runRequire(args []string) error {
 	return nil
 }
 
+func (a *app) runUnrequire(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: ktree unrequire <node> <required-node>")
+	}
+
+	node, err := a.resolveNode(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	required, err := a.resolveNode(args[1])
+
+	if err != nil {
+		return err
+	}
+
+	err = a.prerequisites.Delete(node.ID, required.ID)
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%s no longer requires %s\n", node.Name, required.Name)
+	return nil
+}
+
 func (a *app) runTag(args []string) error {
 	if len(args) != 2 {
 		return fmt.Errorf("usage: ktree tag <node> <tag>")
@@ -653,6 +682,27 @@ func (a *app) runTag(args []string) error {
 	}
 
 	fmt.Printf("tagged %s #%s\n", node.Name, tag.Tag)
+	return nil
+}
+
+func (a *app) runUntag(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: ktree untag <node>")
+	}
+
+	node, err := a.resolveNode(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	err = a.tags.DeleteAll(node.ID)
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("tags removed from %s\n", node.Name)
 	return nil
 }
 
