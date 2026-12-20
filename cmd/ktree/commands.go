@@ -37,6 +37,7 @@ nodes:
 
 study order:
   require <node> <required-node>         learn <node> after <required-node>
+  unrequire <node> <required-node>       remove requirement of <required-node> from <node>
   tag <node> <tag>                       tag a node, e.g. sap-c02
   untag <node>                           untag a node
 
@@ -621,6 +622,33 @@ func (a *app) runRequire(args []string) error {
 	}
 
 	fmt.Printf("%s now requires %s\n", node.Name, required.Name)
+	return nil
+}
+
+func (a *app) runUnrequire(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: ktree unrequire <node> <required-node>")
+	}
+
+	node, err := a.resolveNode(args[0])
+
+	if err != nil {
+		return err
+	}
+
+	required, err := a.resolveNode(args[1])
+
+	if err != nil {
+		return err
+	}
+
+	err = a.prerequisites.Delete(node.ID, required.ID)
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%s no longer requires %s\n", node.Name, required.Name)
 	return nil
 }
 

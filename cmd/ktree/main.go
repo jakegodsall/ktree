@@ -73,6 +73,7 @@ func main() {
 		"complete":    a.runComplete,
 		"uncomplete":  a.runUncomplete,
 		"require":     a.runRequire,
+		"unrequire":   a.runUnrequire,
 		"tag":         a.runTag,
 		"untag":       a.runUntag,
 		"mcp":         a.runMCP,
