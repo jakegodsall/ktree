@@ -73,3 +73,16 @@ func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
 	r.tags = append(r.tags[:idx], r.tags[idx+1:]...)
 	return nil
 }
+
+func (r *NodeTagRepository) DeleteAll(nodeID uuid.UUID) error {
+	tags := []*domain.NodeTag{}
+
+	for _, t := range r.tags {
+		if t.NodeID != nodeID {
+			tags = append(tags, t)
+		}
+	}
+
+	r.tags = tags
+	return nil
+}
