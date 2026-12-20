@@ -12,4 +12,5 @@ type NodeTagRepository interface {
 	FindByNode(nodeID uuid.UUID) ([]*domain.NodeTag, error)
 	FindByTag(tag string) ([]*domain.NodeTag, error)
 	Delete(nodeID uuid.UUID, tag string) error
+	DeleteAll(nodeID uuid.UUID) error
 }

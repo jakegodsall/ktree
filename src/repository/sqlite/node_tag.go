@@ -104,6 +104,19 @@ func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
 	return nil
 }
 
+func (r *NodeTagRepository) DeleteAll(nodeID uuid.UUID) error {
+	_, err := r.db.Exec(
+		"DELETE FROM node_tags WHERE node_id = ?",
+		nodeID,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (r *NodeTagRepository) query(query string, args ...any) ([]*domain.NodeTag, error) {
 	rows, err := r.db.Query(query, args...)
 
