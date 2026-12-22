@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
-	// "jakegodsall/ktree/src/api"
+	"jakegodsall/ktree/src/api"
 	"jakegodsall/ktree/src/config"
 	"jakegodsall/ktree/src/repository/postgres"
 	"jakegodsall/ktree/src/repository/sqlite"
 	"jakegodsall/ktree/src/service"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,9 +54,10 @@ func main() {
 
 		trees := sqlite.NewKTreeRepository(db)
 		nodes := sqlite.NewNodeRepository(db)
+		treesService := *service.NewKTreeService(trees, nodes)
 
 		a = &app{
-			treesService:  *service.NewKTreeService(trees, nodes),
+			treesService:  treesService,
 			trees:         trees,
 			nodes:         nodes,
 			prerequisites: sqlite.NewPrerequisiteRepository(db),
@@ -78,11 +80,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	// err := api.Run(":8080")
+	r := api.NewServer(a.treesService)
+	srv := &http.Server{
+		Addr: ":8080",
+		Handler: r,
+	}
 
-	// if err != nil {
-	// 	panic(err)
-	// }
+	if err := srv.ListenAndServe(); err != nil {
+		panic(err)
+	}
 
 	commands := map[string]func([]string) error{
 		"list":        a.runList,
