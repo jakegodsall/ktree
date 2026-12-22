@@ -8,6 +8,7 @@ import (
 	"jakegodsall/ktree/src/domain"
 	"jakegodsall/ktree/src/lookup"
 	"jakegodsall/ktree/src/repository"
+	"jakegodsall/ktree/src/service"
 	"math"
 	"strings"
 
@@ -46,6 +47,7 @@ study order:
 one, as printed by show.`
 
 type app struct {
+	treesService  service.KTreeService
 	trees         repository.KTreeRepository
 	nodes         repository.NodeRepository
 	prerequisites repository.PrerequisiteRepository
@@ -55,18 +57,14 @@ type app struct {
 func (a *app) runList(args []string) error {
 	ctx := context.Background()
 
-	trees, err := a.trees.GetAllSorted(ctx)
+	trees, err := a.treesService.GetAllSummaries(ctx)
 
 	if err != nil {
 		return err
 	}
 
 	for _, tree := range trees {
-		total, completed, err := a.nodes.CountNodesByTree(ctx, tree.ID)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("%s  %s (%d/%d)\n", shortID(tree.ID), tree.Name, completed, total)
+		fmt.Println(tree.String())
 	}
 
 	return nil

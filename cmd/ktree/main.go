@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	// "jakegodsall/ktree/src/api"
 	"jakegodsall/ktree/src/config"
 	"jakegodsall/ktree/src/repository/postgres"
 	"jakegodsall/ktree/src/repository/sqlite"
+	"jakegodsall/ktree/src/service"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,9 +51,13 @@ func main() {
 			os.Exit(1)
 		}
 
+		trees := sqlite.NewKTreeRepository(db)
+		nodes := sqlite.NewNodeRepository(db)
+
 		a = &app{
-			trees:         sqlite.NewKTreeRepository(db),
-			nodes:         sqlite.NewNodeRepository(db),
+			treesService:  *service.NewKTreeService(trees, nodes),
+			trees:         trees,
+			nodes:         nodes,
 			prerequisites: sqlite.NewPrerequisiteRepository(db),
 			tags:          sqlite.NewNodeTagRepository(db),
 		}
@@ -72,7 +78,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	// err := api.Run(":8080")
 
+	// if err != nil {
+	// 	panic(err)
+	// }
 
 	commands := map[string]func([]string) error{
 		"list":        a.runList,
