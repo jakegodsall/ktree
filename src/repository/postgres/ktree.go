@@ -18,8 +18,8 @@ func NewKTreeRepository(conn *pgx.Conn) *KTreeRepository {
 	return &KTreeRepository{conn: conn}
 }
 
-func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
-	rows, err := r.conn.Query(context.Background(), `
+func (r *KTreeRepository) GetAll(ctx context.Context) ([]*domain.KTree, error) {
+	rows, err := r.conn.Query(ctx, `
 		SELECT id, name, created_at, updated_at
 		FROM ktrees
 	`)
@@ -52,8 +52,8 @@ func (r *KTreeRepository) GetAll() ([]*domain.KTree, error) {
 	return trees, nil
 }
 
-func (r *KTreeRepository) GetAllSorted() ([]*domain.KTree, error) {
-	rows, err := r.conn.Query(context.Background(), `
+func (r *KTreeRepository) GetAllSorted(ctx context.Context) ([]*domain.KTree, error) {
+	rows, err := r.conn.Query(ctx, `
 		SELECT id, name, created_at, updated_at
 		FROM ktrees
 		ORDER BY name
@@ -87,8 +87,8 @@ func (r *KTreeRepository) GetAllSorted() ([]*domain.KTree, error) {
 	return trees, nil
 }
 
-func (r *KTreeRepository) Create(tree *domain.KTree) error {
-	tag, err := r.conn.Exec(context.Background(), `
+func (r *KTreeRepository) Create(ctx context.Context, tree *domain.KTree) error {
+	tag, err := r.conn.Exec(ctx, `
 			INSERT INTO ktrees (id, name, created_at, updated_at)
 			VALUES ($1, $2, $3, $4)
 		`,
@@ -108,8 +108,8 @@ func (r *KTreeRepository) Create(tree *domain.KTree) error {
 	return nil
 }
 
-func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
-	row := r.conn.QueryRow(context.Background(), `
+func (r *KTreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.KTree, error) {
+	row := r.conn.QueryRow(ctx, `
 			SELECT id, name, created_at, updated_at
 			FROM ktrees
 			WHERE id=$1
@@ -133,8 +133,8 @@ func (r *KTreeRepository) FindByID(id uuid.UUID) (*domain.KTree, error) {
 	return tree, nil
 }
 
-func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
-	row := r.conn.QueryRow(context.Background(), `
+func (r *KTreeRepository) FindByName(ctx context.Context, name string) (*domain.KTree, error) {
+	row := r.conn.QueryRow(ctx, `
 			SELECT id, name, created_at, updated_at
 			FROM ktrees
 			WHERE name=$1
@@ -158,8 +158,25 @@ func (r *KTreeRepository) FindByName(name string) (*domain.KTree, error) {
 	return tree, nil
 }
 
-func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
-	ctx := context.Background()
+func (r *KTreeRepository) Rename(ctx context.Context, id uuid.UUID, name string) error {
+	tag, err := r.conn.Exec(ctx, `
+			UPDATE ktrees SET name = $1, updated_at = NOW() WHERE id = $2
+		`,
+		name,
+		id,
+	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("tree %s not found", id.String())
+	}
+
+	return nil
+}
+
+func (r *KTreeRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 	tx, err := r.conn.BeginTx(ctx, pgx.TxOptions{})
 
 	if err != nil {
@@ -168,7 +185,7 @@ func (r *KTreeRepository) DeleteByID(id uuid.UUID) error {
 
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, "DELETE FROM nodes WHERE graph_id = $1", id); err != nil {
+	if _, err := tx.Exec(ctx, "DELETE FROM nodes WHERE ktree_id = $1", id); err != nil {
 		return err
 	}
 

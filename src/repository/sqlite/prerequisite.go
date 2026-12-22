@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"jakegodsall/ktree/src/domain"
@@ -18,8 +19,8 @@ func NewPrerequisiteRepository(db *sql.DB) *PrerequisiteRepository {
 	}
 }
 
-func (r *PrerequisiteRepository) Create(prerequisite *domain.Prerequisite) error {
-	tx, err := r.db.Begin()
+func (r *PrerequisiteRepository) Create(ctx context.Context, prerequisite *domain.Prerequisite) error {
+	tx, err := r.db.BeginTx(ctx, nil)
 
 	if err != nil {
 		return err
@@ -27,11 +28,9 @@ func (r *PrerequisiteRepository) Create(prerequisite *domain.Prerequisite) error
 
 	defer tx.Rollback()
 
-	// Walk everything RequiresNodeID depends on. If NodeID is in there, the new
-	// prerequisite would close a loop.
 	var createsCycle bool
 
-	err = tx.QueryRow(`
+	err = tx.QueryRowContext(ctx, `
 			WITH RECURSIVE required(id) AS (
 				SELECT requires_node_id FROM node_prerequisites WHERE node_id = ?
 				UNION
@@ -53,7 +52,7 @@ func (r *PrerequisiteRepository) Create(prerequisite *domain.Prerequisite) error
 		return fmt.Errorf("node %s requires node %s: %w", prerequisite.NodeID.String(), prerequisite.RequiresNodeID.String(), domain.ErrPrerequisiteCycle)
 	}
 
-	res, err := tx.Exec(`
+	res, err := tx.ExecContext(ctx, `
 			INSERT INTO node_prerequisites (node_id, requires_node_id, created_at)
 			VALUES (?, ?, ?)
 		`,
@@ -83,15 +82,15 @@ func (r *PrerequisiteRepository) Create(prerequisite *domain.Prerequisite) error
 	return tx.Commit()
 }
 
-func (r *PrerequisiteRepository) GetAll() ([]*domain.Prerequisite, error) {
-	return r.query(`
+func (r *PrerequisiteRepository) GetAll(ctx context.Context) ([]*domain.Prerequisite, error) {
+	return r.query(ctx, `
 			SELECT node_id, requires_node_id, created_at
 			FROM node_prerequisites
 		`)
 }
 
-func (r *PrerequisiteRepository) FindByNode(nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
-	return r.query(`
+func (r *PrerequisiteRepository) FindByNode(ctx context.Context, nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
+	return r.query(ctx, `
 			SELECT node_id, requires_node_id, created_at
 			FROM node_prerequisites
 			WHERE node_id = ?
@@ -100,8 +99,8 @@ func (r *PrerequisiteRepository) FindByNode(nodeID uuid.UUID) ([]*domain.Prerequ
 	)
 }
 
-func (r *PrerequisiteRepository) FindDependents(nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
-	return r.query(`
+func (r *PrerequisiteRepository) FindDependents(ctx context.Context, nodeID uuid.UUID) ([]*domain.Prerequisite, error) {
+	return r.query(ctx, `
 			SELECT node_id, requires_node_id, created_at
 			FROM node_prerequisites
 			WHERE requires_node_id = ?
@@ -110,8 +109,8 @@ func (r *PrerequisiteRepository) FindDependents(nodeID uuid.UUID) ([]*domain.Pre
 	)
 }
 
-func (r *PrerequisiteRepository) Delete(nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
-	res, err := r.db.Exec(
+func (r *PrerequisiteRepository) Delete(ctx context.Context, nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
 		"DELETE FROM node_prerequisites WHERE node_id = ? AND requires_node_id = ?",
 		nodeID,
 		requiresNodeID,
@@ -134,8 +133,8 @@ func (r *PrerequisiteRepository) Delete(nodeID uuid.UUID, requiresNodeID uuid.UU
 	return nil
 }
 
-func (r *PrerequisiteRepository) query(query string, args ...any) ([]*domain.Prerequisite, error) {
-	rows, err := r.db.Query(query, args...)
+func (r *PrerequisiteRepository) query(ctx context.Context, query string, args ...any) ([]*domain.Prerequisite, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 
 	if err != nil {
 		return nil, err

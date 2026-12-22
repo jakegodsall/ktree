@@ -12,5 +12,6 @@ type NodeTagRepository interface {
 	GetAll(ctx context.Context) ([]*domain.NodeTag, error)
 	FindByNode(ctx context.Context, nodeID uuid.UUID) ([]*domain.NodeTag, error)
 	FindByTag(ctx context.Context, tag string) ([]*domain.NodeTag, error)
-	DeleteByID(ctx context.Context, nodeID uuid.UUID, tag string) error
+	Delete(ctx context.Context, nodeID uuid.UUID, tag string) error
+	DeleteAll(ctx context.Context, nodeID uuid.UUID) error
 }

@@ -38,7 +38,9 @@ nodes:
 
 study order:
   require <node> <required-node>         learn <node> after <required-node>
+  unrequire <node> <required-node>       remove requirement of <required-node> from <node>
   tag <node> <tag>                       tag a node, e.g. sap-c02
+  untag <node>                           untag a node
 
 <tree> is a tree name or ID. <node> is a node ID or any unique prefix of
 one, as printed by show.`
@@ -51,27 +53,35 @@ type app struct {
 }
 
 func (a *app) runList(args []string) error {
-	trees, err := a.trees.GetAllSorted()
+	ctx := context.Background()
+
+	trees, err := a.trees.GetAllSorted(ctx)
 
 	if err != nil {
 		return err
 	}
 
 	for _, tree := range trees {
-		fmt.Printf("%s  %s\n", shortID(tree.ID), tree.Name)
+		total, completed, err := a.nodes.CountNodesByTree(ctx, tree.ID)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s  %s (%d/%d)\n", shortID(tree.ID), tree.Name, completed, total)
 	}
 
 	return nil
 }
 
 func (a *app) runCreate(args []string) error {
+	ctx := context.Background()
+
 	if len(args) != 1 {
 		return fmt.Errorf("usage: ktree create <name>")
 	}
 
 	tree := domain.NewKTree(args[0])
 
-	if err := a.trees.Create(tree); err != nil {
+	if err := a.trees.Create(ctx, tree); err != nil {
 		return err
 	}
 
@@ -103,11 +113,11 @@ func (a *app) runShow(args []string) error {
 		if start, err = a.resolveNode(ctx, *nodeArg); err != nil {
 			return err
 		}
-		if tree, err = a.trees.FindByID(start.GraphID); err != nil {
+		if tree, err = a.trees.FindByID(ctx, start.GraphID); err != nil {
 			return err
 		}
 	} else {
-		if tree, err = a.resolveTree(positional[0]); err != nil {
+		if tree, err = a.resolveTree(ctx, positional[0]); err != nil {
 			return err
 		}
 	}
@@ -136,7 +146,7 @@ func (a *app) runShow(args []string) error {
 			}
 		}
 		fmt.Printf("%s [%s]  %d/%d complete\n", tree.Name, shortID(tree.ID), completed, len(nodes))
-		return a.printNodes(children, uuid.Nil, "", *expandArg, *depthArg)
+		return a.printNodes(ctx, children, uuid.Nil, "", *expandArg, *depthArg)
 	}
 
 	done, total := subtreeCounts(children, start)
@@ -149,15 +159,17 @@ func (a *app) runShow(args []string) error {
 	} else {
 		fmt.Printf("%s %s [%s]\n", status, start.Name, shortID(start.ID))
 	}
-	return a.printNodes(children, start.ID, "", *expandArg, *depthArg)
+	return a.printNodes(ctx, children, start.ID, "", *expandArg, *depthArg)
 }
 
 func (a *app) runRenameTree(args []string) error {
+	ctx := context.Background()
+
 	if len(args) != 2 {
 		return fmt.Errorf("usage: ktree rename-tree <tree> <name>")
 	}
 
-	tree, err := a.resolveTree(args[0])
+	tree, err := a.resolveTree(ctx, args[0])
 
 	if err != nil {
 		return err
@@ -165,7 +177,7 @@ func (a *app) runRenameTree(args []string) error {
 
 	old := tree.Name
 
-	if err := a.trees.Rename(tree.ID, args[1]); err != nil {
+	if err := a.trees.Rename(ctx, tree.ID, args[1]); err != nil {
 		return err
 	}
 
@@ -188,7 +200,7 @@ func subtreeCounts(children map[uuid.UUID][]*domain.Node, n *domain.Node) (done,
 	return
 }
 
-func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID, indent string, expand bool, depth int) error {
+func (a *app) printNodes(ctx context.Context, children map[uuid.UUID][]*domain.Node, parent uuid.UUID, indent string, expand bool, depth int) error {
 	if depth == 0 {
 		return nil
 	}
@@ -208,7 +220,7 @@ func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID
 			status = "✓"
 		}
 
-		tags, err := a.tags.FindByNode(node.ID)
+		tags, err := a.tags.FindByNode(ctx, node.ID)
 
 		if err != nil {
 			return err
@@ -230,7 +242,7 @@ func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID
 		}
 		// collapse a branch only once it and everything beneath it is complete
 		if expand || node.Status != domain.StatusComplete || done != total {
-			if err := a.printNodes(children, node.ID, indent+childIndent, expand, depth-1); err != nil {
+			if err := a.printNodes(ctx, children, node.ID, indent+childIndent, expand, depth-1); err != nil {
 				return err
 			}
 		}
@@ -240,17 +252,19 @@ func (a *app) printNodes(children map[uuid.UUID][]*domain.Node, parent uuid.UUID
 }
 
 func (a *app) runDeleteTree(args []string) error {
+	ctx := context.Background()
+
 	if len(args) != 1 {
 		return fmt.Errorf("usage: ktree delete-tree <tree>")
 	}
 
-	tree, err := a.resolveTree(args[0])
+	tree, err := a.resolveTree(ctx, args[0])
 
 	if err != nil {
 		return err
 	}
 
-	if err := a.trees.DeleteByID(tree.ID); err != nil {
+	if err := a.trees.DeleteByID(ctx, tree.ID); err != nil {
 		return err
 	}
 
@@ -276,7 +290,7 @@ func (a *app) runDemoteTree(args []string) error {
 		return fmt.Errorf("usage: ktree demote-tree <tree> (--parent <node> | --into <tree>) [--name <name>]")
 	}
 
-	source, err := a.resolveTree(positional[0])
+	source, err := a.resolveTree(ctx, positional[0])
 
 	if err != nil {
 		return err
@@ -301,11 +315,11 @@ func (a *app) runDemoteTree(args []string) error {
 
 		parentID = &parent.ID
 
-		if target, err = a.trees.FindByID(parent.GraphID); err != nil {
+		if target, err = a.trees.FindByID(ctx, parent.GraphID); err != nil {
 			return err
 		}
 	} else {
-		trees, err := a.trees.GetAll()
+		trees, err := a.trees.GetAll(ctx)
 
 		if err != nil {
 			return err
@@ -353,7 +367,7 @@ func (a *app) runAddNode(args []string) error {
 		return fmt.Errorf("usage: ktree add-node <tree> <name> [--parent <node>]")
 	}
 
-	tree, err := a.resolveTree(positional[0])
+	tree, err := a.resolveTree(ctx, positional[0])
 
 	if err != nil {
 		return err
@@ -624,7 +638,7 @@ func (a *app) runRequire(args []string) error {
 		return err
 	}
 
-	err = a.prerequisites.Create(prerequisite)
+	err = a.prerequisites.Create(ctx, prerequisite)
 
 	if errors.Is(err, domain.ErrPrerequisiteCycle) {
 		return fmt.Errorf("%s already depends on %s, so it can't also be required by it", required.Name, node.Name)
@@ -635,6 +649,35 @@ func (a *app) runRequire(args []string) error {
 	}
 
 	fmt.Printf("%s now requires %s\n", node.Name, required.Name)
+	return nil
+}
+
+func (a *app) runUnrequire(args []string) error {
+	ctx := context.Background()
+
+	if len(args) != 2 {
+		return fmt.Errorf("usage: ktree unrequire <node> <required-node>")
+	}
+
+	node, err := a.resolveNode(ctx, args[0])
+
+	if err != nil {
+		return err
+	}
+
+	required, err := a.resolveNode(ctx, args[1])
+
+	if err != nil {
+		return err
+	}
+
+	err = a.prerequisites.Delete(ctx, node.ID, required.ID)
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%s no longer requires %s\n", node.Name, required.Name)
 	return nil
 }
 
@@ -657,7 +700,7 @@ func (a *app) runTag(args []string) error {
 		return err
 	}
 
-	if err := a.tags.Create(tag); err != nil {
+	if err := a.tags.Create(ctx, tag); err != nil {
 		return err
 	}
 
@@ -665,8 +708,31 @@ func (a *app) runTag(args []string) error {
 	return nil
 }
 
-func (a *app) resolveTree(arg string) (*domain.KTree, error) {
-	return lookup.Tree(a.trees, arg)
+func (a *app) runUntag(args []string) error {
+	ctx := context.Background()
+
+	if len(args) != 1 {
+		return fmt.Errorf("usage: ktree untag <node>")
+	}
+
+	node, err := a.resolveNode(ctx, args[0])
+
+	if err != nil {
+		return err
+	}
+
+	err = a.tags.DeleteAll(ctx, node.ID)
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("tags removed from %s\n", node.Name)
+	return nil
+}
+
+func (a *app) resolveTree(ctx context.Context, arg string) (*domain.KTree, error) {
+	return lookup.Tree(ctx, a.trees, arg)
 }
 
 func (a *app) resolveNode(ctx context.Context, arg string) (*domain.Node, error) {

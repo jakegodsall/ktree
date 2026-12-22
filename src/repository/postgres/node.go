@@ -45,6 +45,27 @@ func (r *NodeRepository) Create(ctx context.Context, node *domain.Node) error {
 	return nil
 }
 
+func (r *NodeRepository) CountNodesByTree(ctx context.Context, treeID uuid.UUID) (int, int, error) {
+	row := r.conn.QueryRow(ctx, `
+			SELECT
+				COUNT(*) AS total,
+				COUNT(CASE WHEN status = 'complete' THEN 1 END) AS completed
+			FROM nodes
+			WHERE ktree_id = $1
+		`,
+		treeID,
+	)
+
+	var total int
+	var completed int
+
+	if err := row.Scan(&total, &completed); err != nil {
+		return 0, 0, err
+	}
+
+	return total, completed, nil
+}
+
 func (r *NodeRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.Node, error) {
 	row := r.conn.QueryRow(ctx, `
 			SELECT id, ktree_id, parent_id, name, status, position, created_at, updated_at

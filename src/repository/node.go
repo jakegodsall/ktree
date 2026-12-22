@@ -9,6 +9,7 @@ import (
 
 type NodeRepository interface {
 	Create(ctx context.Context, node *domain.Node) error
+	CountNodesByTree(ctx context.Context, treeID uuid.UUID) (int, int, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*domain.Node, error)
 	// FindByIDPrefix returns every node whose ID starts with prefix, so short
 	// IDs can be used on the command line.

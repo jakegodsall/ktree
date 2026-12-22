@@ -87,7 +87,7 @@ func text(s string) *mcp.CallToolResult {
 type listTreesInput struct{}
 
 func (h *handlers) listTrees(ctx context.Context, req *mcp.CallToolRequest, in listTreesInput) (*mcp.CallToolResult, any, error) {
-	trees, err := h.repos.Trees.GetAll()
+	trees, err := h.repos.Trees.GetAll(ctx)
 
 	if err != nil {
 		return nil, nil, err
@@ -154,10 +154,10 @@ func (h *handlers) getTree(ctx context.Context, req *mcp.CallToolRequest, in get
 			return nil, nil, err
 		}
 
-		if tree, err = h.repos.Trees.FindByID(start.GraphID); err != nil {
+		if tree, err = h.repos.Trees.FindByID(ctx, start.GraphID); err != nil {
 			return nil, nil, err
 		}
-	} else if tree, err = lookup.Tree(h.repos.Trees, in.Tree); err != nil {
+	} else if tree, err = lookup.Tree(ctx, h.repos.Trees, in.Tree); err != nil {
 		return nil, nil, err
 	}
 
@@ -241,7 +241,7 @@ func (h *handlers) searchNodes(ctx context.Context, req *mcp.CallToolRequest, in
 		snap, ok := snaps[node.GraphID]
 
 		if !ok {
-			tree, err := h.repos.Trees.FindByID(node.GraphID)
+			tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 			if err != nil {
 				return nil, nil, err
@@ -285,7 +285,7 @@ func (h *handlers) showNode(ctx context.Context, req *mcp.CallToolRequest, in sh
 		return nil, nil, err
 	}
 
-	tree, err := h.repos.Trees.FindByID(start.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, start.GraphID)
 	if err != nil {
 		return nil, nil, err
 	}

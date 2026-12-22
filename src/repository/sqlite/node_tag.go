@@ -79,7 +79,7 @@ func (r *NodeTagRepository) FindByTag(ctx context.Context, tag string) ([]*domai
 	)
 }
 
-func (r *NodeTagRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, tag string) error {
+func (r *NodeTagRepository) Delete(ctx context.Context, nodeID uuid.UUID, tag string) error {
 	tag = domain.NormaliseTag(tag)
 
 	res, err := r.db.ExecContext(ctx,
@@ -103,6 +103,15 @@ func (r *NodeTagRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, ta
 	}
 
 	return nil
+}
+
+func (r *NodeTagRepository) DeleteAll(ctx context.Context, nodeID uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx,
+		"DELETE FROM node_tags WHERE node_id = ?",
+		nodeID,
+	)
+
+	return err
 }
 
 func (r *NodeTagRepository) query(ctx context.Context, query string, args ...any) ([]*domain.NodeTag, error) {

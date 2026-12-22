@@ -159,7 +159,7 @@ func (h *handlers) place(ctx context.Context, args placementArgs) (*placement, e
 
 		p.parent = afterParent
 
-		if p.tree, err = h.repos.Trees.FindByID(after.GraphID); err != nil {
+		if p.tree, err = h.repos.Trees.FindByID(ctx, after.GraphID); err != nil {
 			return nil, err
 		}
 
@@ -177,7 +177,7 @@ func (h *handlers) place(ctx context.Context, args placementArgs) (*placement, e
 	}
 
 	if p.parent != nil {
-		tree, err := h.repos.Trees.FindByID(p.parent.GraphID)
+		tree, err := h.repos.Trees.FindByID(ctx, p.parent.GraphID)
 
 		if err != nil {
 			return nil, err
@@ -255,7 +255,7 @@ func (h *handlers) addNode(ctx context.Context, req *mcp.CallToolRequest, in add
 	args := placementArgs{parent: in.Parent, after: in.After, position: in.Position}
 
 	if in.Tree != "" {
-		tree, err := lookup.Tree(h.repos.Trees, in.Tree)
+		tree, err := lookup.Tree(ctx, h.repos.Trees, in.Tree)
 
 		if err != nil {
 			return nil, nil, err
@@ -298,7 +298,7 @@ func (h *handlers) moveNode(ctx context.Context, req *mcp.CallToolRequest, in mo
 		return nil, nil, fmt.Errorf("top_level can't be combined with parent or after")
 	}
 
-	tree, err := h.repos.Trees.FindByID(node.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 	if err != nil {
 		return nil, nil, err
@@ -397,7 +397,7 @@ func (h *handlers) deleteNode(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, nil, err
 	}
 
-	tree, err := h.repos.Trees.FindByID(node.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 	if err != nil {
 		return nil, nil, err
@@ -473,7 +473,7 @@ func (h *handlers) removePrerequisite(ctx context.Context, req *mcp.CallToolRequ
 		return nil, nil, err
 	}
 
-	if err := h.repos.Prerequisites.DeleteByID(ctx, node.ID, required.ID); err != nil {
+	if err := h.repos.Prerequisites.Delete(ctx, node.ID, required.ID); err != nil {
 		return nil, nil, err
 	}
 
@@ -518,7 +518,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, nil, fmt.Errorf("give exactly one of parent or into_tree")
 	}
 
-	source, err := lookup.Tree(h.repos.Trees, in.Tree)
+	source, err := lookup.Tree(ctx, h.repos.Trees, in.Tree)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -535,11 +535,11 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 		if p.parent, err = lookup.Node(ctx, h.repos.Nodes, in.Parent); err != nil {
 			return nil, nil, err
 		}
-		if p.tree, err = h.repos.Trees.FindByID(p.parent.GraphID); err != nil {
+		if p.tree, err = h.repos.Trees.FindByID(ctx, p.parent.GraphID); err != nil {
 			return nil, nil, err
 		}
 	} else {
-		if p.tree, err = h.findTree(in.IntoTree); err != nil {
+		if p.tree, err = h.findTree(ctx, in.IntoTree); err != nil {
 			return nil, nil, err
 		}
 		if p.tree == nil {
@@ -571,14 +571,14 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 }
 
 // findTree resolves a tree name or ID, returning nil if no tree has that name.
-func (h *handlers) findTree(arg string) (*domain.KTree, error) {
+func (h *handlers) findTree(ctx context.Context, arg string) (*domain.KTree, error) {
 	arg = strings.TrimSpace(arg)
 
 	if _, err := uuid.Parse(arg); err == nil {
-		return lookup.Tree(h.repos.Trees, arg)
+		return lookup.Tree(ctx, h.repos.Trees, arg)
 	}
 
-	trees, err := h.repos.Trees.GetAll()
+	trees, err := h.repos.Trees.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -624,7 +624,7 @@ func (h *handlers) untagNode(ctx context.Context, req *mcp.CallToolRequest, in t
 		return nil, nil, err
 	}
 
-	if err := h.repos.Tags.DeleteByID(ctx, node.ID, in.Tag); err != nil {
+	if err := h.repos.Tags.Delete(ctx, node.ID, in.Tag); err != nil {
 		return nil, nil, err
 	}
 

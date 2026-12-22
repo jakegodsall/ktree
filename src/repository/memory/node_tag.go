@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"fmt"
 	"jakegodsall/ktree/src/domain"
 
@@ -15,7 +16,7 @@ func NewNodeTagRepository() *NodeTagRepository {
 	return &NodeTagRepository{}
 }
 
-func (r *NodeTagRepository) Create(tag *domain.NodeTag) error {
+func (r *NodeTagRepository) Create(_ context.Context, tag *domain.NodeTag) error {
 	for _, t := range r.tags {
 		if t.NodeID == tag.NodeID && t.Tag == tag.Tag {
 			return fmt.Errorf("node %s is already tagged %s", tag.NodeID.String(), tag.Tag)
@@ -26,11 +27,11 @@ func (r *NodeTagRepository) Create(tag *domain.NodeTag) error {
 	return nil
 }
 
-func (r *NodeTagRepository) GetAll() ([]*domain.NodeTag, error) {
+func (r *NodeTagRepository) GetAll(_ context.Context) ([]*domain.NodeTag, error) {
 	return append([]*domain.NodeTag{}, r.tags...), nil
 }
 
-func (r *NodeTagRepository) FindByNode(nodeID uuid.UUID) ([]*domain.NodeTag, error) {
+func (r *NodeTagRepository) FindByNode(_ context.Context, nodeID uuid.UUID) ([]*domain.NodeTag, error) {
 	found := []*domain.NodeTag{}
 
 	for _, t := range r.tags {
@@ -42,7 +43,7 @@ func (r *NodeTagRepository) FindByNode(nodeID uuid.UUID) ([]*domain.NodeTag, err
 	return found, nil
 }
 
-func (r *NodeTagRepository) FindByTag(tag string) ([]*domain.NodeTag, error) {
+func (r *NodeTagRepository) FindByTag(_ context.Context, tag string) ([]*domain.NodeTag, error) {
 	tag = domain.NormaliseTag(tag)
 	found := []*domain.NodeTag{}
 
@@ -55,7 +56,7 @@ func (r *NodeTagRepository) FindByTag(tag string) ([]*domain.NodeTag, error) {
 	return found, nil
 }
 
-func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
+func (r *NodeTagRepository) Delete(_ context.Context, nodeID uuid.UUID, tag string) error {
 	tag = domain.NormaliseTag(tag)
 	idx := -1
 
@@ -71,5 +72,18 @@ func (r *NodeTagRepository) Delete(nodeID uuid.UUID, tag string) error {
 	}
 
 	r.tags = append(r.tags[:idx], r.tags[idx+1:]...)
+	return nil
+}
+
+func (r *NodeTagRepository) DeleteAll(_ context.Context, nodeID uuid.UUID) error {
+	tags := []*domain.NodeTag{}
+
+	for _, t := range r.tags {
+		if t.NodeID != nodeID {
+			tags = append(tags, t)
+		}
+	}
+
+	r.tags = tags
 	return nil
 }

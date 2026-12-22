@@ -16,12 +16,12 @@ import (
 const MinPrefixLength = 4
 
 // Tree accepts a full tree ID or a tree name.
-func Tree(trees repository.KTreeRepository, arg string) (*domain.KTree, error) {
+func Tree(ctx context.Context, trees repository.KTreeRepository, arg string) (*domain.KTree, error) {
 	if id, err := uuid.Parse(arg); err == nil {
-		return trees.FindByID(id)
+		return trees.FindByID(ctx, id)
 	}
 
-	return trees.FindByName(arg)
+	return trees.FindByName(ctx, arg)
 }
 
 // Node accepts a full node ID or a unique prefix of one.

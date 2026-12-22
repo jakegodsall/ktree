@@ -174,7 +174,7 @@ func (r *PrerequisiteRepository) FindDependents(ctx context.Context, nodeID uuid
 	return reqs, nil
 }
 
-func (r *PrerequisiteRepository) DeleteByID(ctx context.Context, nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
+func (r *PrerequisiteRepository) Delete(ctx context.Context, nodeID uuid.UUID, requiresNodeID uuid.UUID) error {
 	tag, err := r.conn.Exec(ctx, `
 			DELETE FROM node_prerequisites WHERE node_id = $1 AND requires_node_id = $2
 		`,
