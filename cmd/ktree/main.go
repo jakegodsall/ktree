@@ -9,6 +9,7 @@ import (
 	"jakegodsall/ktree/src/repository/postgres"
 	"jakegodsall/ktree/src/repository/sqlite"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ func main() {
 
 	switch cfg.DBDriver {
 	case config.SQLiteDriver:
-		db, err := sql.Open("sqlite3", cfg.ConfigDir+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+		db, err := sql.Open("sqlite3", filepath.Join(cfg.ConfigDir, "ktree.db")+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "could not open database: %v\n", err)
 			os.Exit(1)
