@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"fmt"
 	"jakegodsall/ktree/src/domain"
 	"jakegodsall/ktree/src/lookup"
@@ -23,8 +24,8 @@ type snapshot struct {
 	tally map[uuid.UUID][2]int
 }
 
-func (h *handlers) snapshot(tree *domain.KTree) (*snapshot, error) {
-	nodes, err := h.repos.Nodes.FindByTree(tree.ID)
+func (h *handlers) snapshot(ctx context.Context, tree *domain.KTree) (*snapshot, error) {
+	nodes, err := h.repos.Nodes.FindByTree(ctx, tree.ID)
 
 	if err != nil {
 		return nil, err
@@ -52,7 +53,7 @@ func (h *handlers) snapshot(tree *domain.KTree) (*snapshot, error) {
 		s.children[parent] = append(s.children[parent], n)
 	}
 
-	tags, err := h.repos.Tags.GetAll()
+	tags, err := h.repos.Tags.GetAll(ctx)
 
 	if err != nil {
 		return nil, err
@@ -64,7 +65,7 @@ func (h *handlers) snapshot(tree *domain.KTree) (*snapshot, error) {
 		}
 	}
 
-	prerequisites, err := h.repos.Prerequisites.GetAll()
+	prerequisites, err := h.repos.Prerequisites.GetAll(ctx)
 
 	if err != nil {
 		return nil, err
@@ -78,7 +79,7 @@ func (h *handlers) snapshot(tree *domain.KTree) (*snapshot, error) {
 		s.requires[p.NodeID] = append(s.requires[p.NodeID], p.RequiresNodeID)
 
 		if _, known := s.names[p.RequiresNodeID]; !known {
-			if other, err := h.repos.Nodes.FindByID(p.RequiresNodeID); err == nil {
+			if other, err := h.repos.Nodes.FindByID(ctx, p.RequiresNodeID); err == nil {
 				s.names[other.ID] = other.Name
 			}
 		}

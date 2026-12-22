@@ -117,7 +117,7 @@ type placementArgs struct {
 	exclude  uuid.UUID             // the node being moved, left out of sibling counts
 }
 
-func (h *handlers) place(args placementArgs) (*placement, error) {
+func (h *handlers) place(ctx context.Context, args placementArgs) (*placement, error) {
 	if args.after != "" && args.position != nil {
 		return nil, fmt.Errorf("give after or position, not both")
 	}
@@ -125,7 +125,7 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 	p := &placement{tree: args.tree, index: math.MaxInt32}
 
 	if args.parent != "" {
-		parent, err := lookup.Node(h.repos.Nodes, args.parent)
+		parent, err := lookup.Node(ctx, h.repos.Nodes, args.parent)
 
 		if err != nil {
 			return nil, err
@@ -135,7 +135,7 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 	}
 
 	if args.after != "" {
-		after, err := lookup.Node(h.repos.Nodes, args.after)
+		after, err := lookup.Node(ctx, h.repos.Nodes, args.after)
 
 		if err != nil {
 			return nil, err
@@ -148,7 +148,7 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 		var afterParent *domain.Node
 
 		if after.ParentID != nil {
-			if afterParent, err = h.repos.Nodes.FindByID(*after.ParentID); err != nil {
+			if afterParent, err = h.repos.Nodes.FindByID(ctx, *after.ParentID); err != nil {
 				return nil, err
 			}
 		}
@@ -159,11 +159,11 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 
 		p.parent = afterParent
 
-		if p.tree, err = h.repos.Trees.FindByID(after.GraphID); err != nil {
+		if p.tree, err = h.repos.Trees.FindByID(ctx, after.GraphID); err != nil {
 			return nil, err
 		}
 
-		siblings, err := h.siblings(p.tree.ID, p.parentID(), args.exclude)
+		siblings, err := h.siblings(ctx, p.tree.ID, p.parentID(), args.exclude)
 
 		if err != nil {
 			return nil, err
@@ -177,7 +177,7 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 	}
 
 	if p.parent != nil {
-		tree, err := h.repos.Trees.FindByID(p.parent.GraphID)
+		tree, err := h.repos.Trees.FindByID(ctx, p.parent.GraphID)
 
 		if err != nil {
 			return nil, err
@@ -201,14 +201,14 @@ func (h *handlers) place(args placementArgs) (*placement, error) {
 	return p, nil
 }
 
-func (h *handlers) siblings(graphID uuid.UUID, parentID *uuid.UUID, exclude uuid.UUID) ([]*domain.Node, error) {
+func (h *handlers) siblings(ctx context.Context, graphID uuid.UUID, parentID *uuid.UUID, exclude uuid.UUID) ([]*domain.Node, error) {
 	var nodes []*domain.Node
 	var err error
 
 	if parentID == nil {
-		nodes, err = h.repos.Nodes.FindRoots(graphID)
+		nodes, err = h.repos.Nodes.FindRoots(ctx, graphID)
 	} else {
-		nodes, err = h.repos.Nodes.FindChildren(*parentID)
+		nodes, err = h.repos.Nodes.FindChildren(ctx, *parentID)
 	}
 
 	if err != nil {
@@ -227,8 +227,8 @@ func (h *handlers) siblings(graphID uuid.UUID, parentID *uuid.UUID, exclude uuid
 }
 
 // placed reports a node's new home with the parent's children around it.
-func (h *handlers) placed(verb string, node *domain.Node, p *placement) (*mcp.CallToolResult, any, error) {
-	outline, err := h.outline(p.tree, p.parent, 1)
+func (h *handlers) placed(ctx context.Context, verb string, node *domain.Node, p *placement) (*mcp.CallToolResult, any, error) {
+	outline, err := h.outline(ctx, p.tree, p.parent, 1)
 
 	if err != nil {
 		return nil, nil, err
@@ -255,7 +255,7 @@ func (h *handlers) addNode(ctx context.Context, req *mcp.CallToolRequest, in add
 	args := placementArgs{parent: in.Parent, after: in.After, position: in.Position}
 
 	if in.Tree != "" {
-		tree, err := lookup.Tree(h.repos.Trees, in.Tree)
+		tree, err := lookup.Tree(ctx, h.repos.Trees, in.Tree)
 
 		if err != nil {
 			return nil, nil, err
@@ -264,7 +264,7 @@ func (h *handlers) addNode(ctx context.Context, req *mcp.CallToolRequest, in add
 		args.tree = tree
 	}
 
-	p, err := h.place(args)
+	p, err := h.place(ctx, args)
 
 	if err != nil {
 		return nil, nil, err
@@ -272,11 +272,11 @@ func (h *handlers) addNode(ctx context.Context, req *mcp.CallToolRequest, in add
 
 	node := domain.NewNode(p.tree.ID, p.parentID(), name, 0)
 
-	if err := h.repos.Nodes.InsertAt(node, p.index); err != nil {
+	if err := h.repos.Nodes.InsertAt(ctx, node, p.index); err != nil {
 		return nil, nil, err
 	}
 
-	return h.placed("added", node, p)
+	return h.placed(ctx, "added", node, p)
 }
 
 type moveNodeInput struct {
@@ -288,7 +288,7 @@ type moveNodeInput struct {
 }
 
 func (h *handlers) moveNode(ctx context.Context, req *mcp.CallToolRequest, in moveNodeInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
@@ -298,7 +298,7 @@ func (h *handlers) moveNode(ctx context.Context, req *mcp.CallToolRequest, in mo
 		return nil, nil, fmt.Errorf("top_level can't be combined with parent or after")
 	}
 
-	tree, err := h.repos.Trees.FindByID(node.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 	if err != nil {
 		return nil, nil, err
@@ -317,17 +317,17 @@ func (h *handlers) moveNode(ctx context.Context, req *mcp.CallToolRequest, in mo
 		}
 	}
 
-	p, err := h.place(args)
+	p, err := h.place(ctx, args)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	if err := h.repos.Nodes.Move(node.ID, p.parentID(), p.index); err != nil {
+	if err := h.repos.Nodes.Move(ctx, node.ID, p.parentID(), p.index); err != nil {
 		return nil, nil, err
 	}
 
-	return h.placed("moved", node, p)
+	return h.placed(ctx, "moved", node, p)
 }
 
 type renameNodeInput struct {
@@ -342,7 +342,7 @@ func (h *handlers) renameNode(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, nil, fmt.Errorf("name cannot be empty")
 	}
 
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
@@ -351,7 +351,7 @@ func (h *handlers) renameNode(ctx context.Context, req *mcp.CallToolRequest, in 
 	old := node.Name
 	node.Rename(name)
 
-	if err := h.repos.Nodes.Update(node); err != nil {
+	if err := h.repos.Nodes.Update(ctx, node); err != nil {
 		return nil, nil, err
 	}
 
@@ -364,7 +364,7 @@ type setStatusInput struct {
 }
 
 func (h *handlers) setStatus(ctx context.Context, req *mcp.CallToolRequest, in setStatusInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
@@ -379,7 +379,7 @@ func (h *handlers) setStatus(ctx context.Context, req *mcp.CallToolRequest, in s
 		return nil, nil, fmt.Errorf("status must be complete or incomplete, not %q", in.Status)
 	}
 
-	if err := h.repos.Nodes.Update(node); err != nil {
+	if err := h.repos.Nodes.Update(ctx, node); err != nil {
 		return nil, nil, err
 	}
 
@@ -391,19 +391,19 @@ type nodeInput struct {
 }
 
 func (h *handlers) deleteNode(ctx context.Context, req *mcp.CallToolRequest, in nodeInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	tree, err := h.repos.Trees.FindByID(node.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	snap, err := h.snapshot(tree)
+	snap, err := h.snapshot(ctx, tree)
 
 	if err != nil {
 		return nil, nil, err
@@ -412,7 +412,7 @@ func (h *handlers) deleteNode(ctx context.Context, req *mcp.CallToolRequest, in 
 	path := snap.path(node.ID)
 	_, descendants := snap.counts(node.ID)
 
-	if err := h.repos.Nodes.DeleteByID(node.ID); err != nil {
+	if err := h.repos.Nodes.DeleteByID(ctx, node.ID); err != nil {
 		return nil, nil, err
 	}
 
@@ -424,14 +424,14 @@ type prerequisiteInput struct {
 	Requires string `json:"requires" jsonschema:"ID of the topic to learn first"`
 }
 
-func (h *handlers) prerequisitePair(in prerequisiteInput) (*domain.Node, *domain.Node, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+func (h *handlers) prerequisitePair(ctx context.Context, in prerequisiteInput) (*domain.Node, *domain.Node, error) {
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	required, err := lookup.Node(h.repos.Nodes, in.Requires)
+	required, err := lookup.Node(ctx, h.repos.Nodes, in.Requires)
 
 	if err != nil {
 		return nil, nil, err
@@ -441,7 +441,7 @@ func (h *handlers) prerequisitePair(in prerequisiteInput) (*domain.Node, *domain
 }
 
 func (h *handlers) addPrerequisite(ctx context.Context, req *mcp.CallToolRequest, in prerequisiteInput) (*mcp.CallToolResult, any, error) {
-	node, required, err := h.prerequisitePair(in)
+	node, required, err := h.prerequisitePair(ctx, in)
 
 	if err != nil {
 		return nil, nil, err
@@ -453,7 +453,7 @@ func (h *handlers) addPrerequisite(ctx context.Context, req *mcp.CallToolRequest
 		return nil, nil, err
 	}
 
-	err = h.repos.Prerequisites.Create(prerequisite)
+	err = h.repos.Prerequisites.Create(ctx, prerequisite)
 
 	if errors.Is(err, domain.ErrPrerequisiteCycle) {
 		return nil, nil, fmt.Errorf("%s already depends on %s, so it can't also be required by it", required.Name, node.Name)
@@ -467,13 +467,13 @@ func (h *handlers) addPrerequisite(ctx context.Context, req *mcp.CallToolRequest
 }
 
 func (h *handlers) removePrerequisite(ctx context.Context, req *mcp.CallToolRequest, in prerequisiteInput) (*mcp.CallToolResult, any, error) {
-	node, required, err := h.prerequisitePair(in)
+	node, required, err := h.prerequisitePair(ctx, in)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	if err := h.repos.Prerequisites.Delete(node.ID, required.ID); err != nil {
+	if err := h.repos.Prerequisites.Delete(ctx, node.ID, required.ID); err != nil {
 		return nil, nil, err
 	}
 
@@ -486,7 +486,7 @@ type promoteToTreeInput struct {
 }
 
 func (h *handlers) promoteToTree(ctx context.Context, req *mcp.CallToolRequest, in promoteToTreeInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -498,7 +498,7 @@ func (h *handlers) promoteToTree(ctx context.Context, req *mcp.CallToolRequest, 
 
 	newTree := domain.NewKTree(name)
 
-	if err := h.repos.Nodes.PromoteToTree(node.ID, newTree); err != nil {
+	if err := h.repos.Nodes.PromoteToTree(ctx, node.ID, newTree); err != nil {
 		return nil, nil, err
 	}
 
@@ -518,7 +518,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, nil, fmt.Errorf("give exactly one of parent or into_tree")
 	}
 
-	source, err := lookup.Tree(h.repos.Trees, in.Tree)
+	source, err := lookup.Tree(ctx, h.repos.Trees, in.Tree)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -532,14 +532,14 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 	var newTree *domain.KTree
 
 	if in.Parent != "" {
-		if p.parent, err = lookup.Node(h.repos.Nodes, in.Parent); err != nil {
+		if p.parent, err = lookup.Node(ctx, h.repos.Nodes, in.Parent); err != nil {
 			return nil, nil, err
 		}
-		if p.tree, err = h.repos.Trees.FindByID(p.parent.GraphID); err != nil {
+		if p.tree, err = h.repos.Trees.FindByID(ctx, p.parent.GraphID); err != nil {
 			return nil, nil, err
 		}
 	} else {
-		if p.tree, err = h.findTree(in.IntoTree); err != nil {
+		if p.tree, err = h.findTree(ctx, in.IntoTree); err != nil {
 			return nil, nil, err
 		}
 		if p.tree == nil {
@@ -558,7 +558,7 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 
 	node := domain.NewNode(p.tree.ID, p.parentID(), name, 0)
 
-	if err := h.repos.Nodes.DemoteTree(source.ID, node, p.index, newTree); err != nil {
+	if err := h.repos.Nodes.DemoteTree(ctx, source.ID, node, p.index, newTree); err != nil {
 		return nil, nil, err
 	}
 
@@ -567,18 +567,18 @@ func (h *handlers) demoteTree(ctx context.Context, req *mcp.CallToolRequest, in 
 		verb = fmt.Sprintf("created tree %s [%s] and demoted tree %s to", newTree.Name, lookup.ShortID(newTree.ID), source.Name)
 	}
 
-	return h.placed(verb, node, p)
+	return h.placed(ctx, verb, node, p)
 }
 
 // findTree resolves a tree name or ID, returning nil if no tree has that name.
-func (h *handlers) findTree(arg string) (*domain.KTree, error) {
+func (h *handlers) findTree(ctx context.Context, arg string) (*domain.KTree, error) {
 	arg = strings.TrimSpace(arg)
 
 	if _, err := uuid.Parse(arg); err == nil {
-		return lookup.Tree(h.repos.Trees, arg)
+		return lookup.Tree(ctx, h.repos.Trees, arg)
 	}
 
-	trees, err := h.repos.Trees.GetAll()
+	trees, err := h.repos.Trees.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -598,7 +598,7 @@ type tagInput struct {
 }
 
 func (h *handlers) tagNode(ctx context.Context, req *mcp.CallToolRequest, in tagInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
@@ -610,7 +610,7 @@ func (h *handlers) tagNode(ctx context.Context, req *mcp.CallToolRequest, in tag
 		return nil, nil, err
 	}
 
-	if err := h.repos.Tags.Create(tag); err != nil {
+	if err := h.repos.Tags.Create(ctx, tag); err != nil {
 		return nil, nil, err
 	}
 
@@ -618,13 +618,13 @@ func (h *handlers) tagNode(ctx context.Context, req *mcp.CallToolRequest, in tag
 }
 
 func (h *handlers) untagNode(ctx context.Context, req *mcp.CallToolRequest, in tagInput) (*mcp.CallToolResult, any, error) {
-	node, err := lookup.Node(h.repos.Nodes, in.Node)
+	node, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	if err := h.repos.Tags.Delete(node.ID, in.Tag); err != nil {
+	if err := h.repos.Tags.Delete(ctx, node.ID, in.Tag); err != nil {
 		return nil, nil, err
 	}
 

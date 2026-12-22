@@ -3,6 +3,7 @@
 package lookup
 
 import (
+	"context"
 	"fmt"
 	"jakegodsall/ktree/src/domain"
 	"jakegodsall/ktree/src/repository"
@@ -15,25 +16,25 @@ import (
 const MinPrefixLength = 4
 
 // Tree accepts a full tree ID or a tree name.
-func Tree(trees repository.KTreeRepository, arg string) (*domain.KTree, error) {
+func Tree(ctx context.Context, trees repository.KTreeRepository, arg string) (*domain.KTree, error) {
 	if id, err := uuid.Parse(arg); err == nil {
-		return trees.FindByID(id)
+		return trees.FindByID(ctx, id)
 	}
 
-	return trees.FindByName(arg)
+	return trees.FindByName(ctx, arg)
 }
 
 // Node accepts a full node ID or a unique prefix of one.
-func Node(nodes repository.NodeRepository, arg string) (*domain.Node, error) {
+func Node(ctx context.Context, nodes repository.NodeRepository, arg string) (*domain.Node, error) {
 	if id, err := uuid.Parse(arg); err == nil {
-		return nodes.FindByID(id)
+		return nodes.FindByID(ctx, id)
 	}
 
 	if len(arg) < MinPrefixLength {
 		return nil, fmt.Errorf("node ID %q is too short, use at least %d characters", arg, MinPrefixLength)
 	}
 
-	matches, err := nodes.FindByIDPrefix(arg)
+	matches, err := nodes.FindByIDPrefix(ctx, arg)
 
 	if err != nil {
 		return nil, err
