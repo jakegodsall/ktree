@@ -87,7 +87,7 @@ func text(s string) *mcp.CallToolResult {
 type listTreesInput struct{}
 
 func (h *handlers) listTrees(ctx context.Context, req *mcp.CallToolRequest, in listTreesInput) (*mcp.CallToolResult, any, error) {
-	trees, err := h.repos.Trees.GetAll()
+	trees, err := h.repos.Trees.GetAll(ctx)
 
 	if err != nil {
 		return nil, nil, err
@@ -102,7 +102,7 @@ func (h *handlers) listTrees(ctx context.Context, req *mcp.CallToolRequest, in l
 	var out strings.Builder
 
 	for _, tree := range trees {
-		nodes, err := h.repos.Nodes.FindByTree(tree.ID)
+		nodes, err := h.repos.Nodes.FindByTree(ctx, tree.ID)
 
 		if err != nil {
 			return nil, nil, err
@@ -150,18 +150,18 @@ func (h *handlers) getTree(ctx context.Context, req *mcp.CallToolRequest, in get
 	var err error
 
 	if in.Node != "" {
-		if start, err = lookup.Node(h.repos.Nodes, in.Node); err != nil {
+		if start, err = lookup.Node(ctx, h.repos.Nodes, in.Node); err != nil {
 			return nil, nil, err
 		}
 
-		if tree, err = h.repos.Trees.FindByID(start.GraphID); err != nil {
+		if tree, err = h.repos.Trees.FindByID(ctx, start.GraphID); err != nil {
 			return nil, nil, err
 		}
-	} else if tree, err = lookup.Tree(h.repos.Trees, in.Tree); err != nil {
+	} else if tree, err = lookup.Tree(ctx, h.repos.Trees, in.Tree); err != nil {
 		return nil, nil, err
 	}
 
-	outline, err := h.outline(tree, start, depth)
+	outline, err := h.outline(ctx, tree, start, depth)
 
 	if err != nil {
 		return nil, nil, err
@@ -172,8 +172,8 @@ func (h *handlers) getTree(ctx context.Context, req *mcp.CallToolRequest, in get
 
 // outline renders a whole tree (start nil) or one branch of it, depth levels
 // deep.
-func (h *handlers) outline(tree *domain.KTree, start *domain.Node, depth int) (string, error) {
-	snap, err := h.snapshot(tree)
+func (h *handlers) outline(ctx context.Context, tree *domain.KTree, start *domain.Node, depth int) (string, error) {
+	snap, err := h.snapshot(ctx, tree)
 
 	if err != nil {
 		return "", err
@@ -224,7 +224,7 @@ func (h *handlers) searchNodes(ctx context.Context, req *mcp.CallToolRequest, in
 		limit = 25
 	}
 
-	nodes, err := h.repos.Nodes.Search(query, limit)
+	nodes, err := h.repos.Nodes.Search(ctx, query, limit)
 
 	if err != nil {
 		return nil, nil, err
@@ -241,13 +241,13 @@ func (h *handlers) searchNodes(ctx context.Context, req *mcp.CallToolRequest, in
 		snap, ok := snaps[node.GraphID]
 
 		if !ok {
-			tree, err := h.repos.Trees.FindByID(node.GraphID)
+			tree, err := h.repos.Trees.FindByID(ctx, node.GraphID)
 
 			if err != nil {
 				return nil, nil, err
 			}
 
-			if snap, err = h.snapshot(tree); err != nil {
+			if snap, err = h.snapshot(ctx, tree); err != nil {
 				return nil, nil, err
 			}
 
@@ -280,17 +280,17 @@ func (h *handlers) showNode(ctx context.Context, req *mcp.CallToolRequest, in sh
 		return nil, nil, fmt.Errorf("node is required")
 	}
 
-	start, err := lookup.Node(h.repos.Nodes, in.Node)
+	start, err := lookup.Node(ctx, h.repos.Nodes, in.Node)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	tree, err := h.repos.Trees.FindByID(start.GraphID)
+	tree, err := h.repos.Trees.FindByID(ctx, start.GraphID)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	outline, err := h.outline(tree, start, -1)
+	outline, err := h.outline(ctx, tree, start, -1)
 	if err != nil {
 		return nil, nil, err
 	}
